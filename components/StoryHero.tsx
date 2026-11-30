@@ -110,10 +110,12 @@ const HEIGHT_VH = 1000;
 /** scroll progress (0..1) at which each slide begins */
 const BOUNDS = [0, 0.28, 0.52, 0.76, 1];
 const EXPAND_END = 0.14;
+const OPENING_BLUR_PX = 18;
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+const smoothstep = (t: number) => t * t * (3 - 2 * t);
 const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a));
 
 /** Opening frame: a leaf. Two opposite corners are rounded 100%, the other two are sharp points. */
@@ -184,6 +186,7 @@ export default function StoryHero() {
   const stageRef = useRef<HTMLDivElement>(null);
   const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
   const zoomRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const blurRef = useRef<HTMLDivElement>(null);
   const textRefs = useRef<(HTMLDivElement | null)[]>([]);
   const introRef = useRef<HTMLDivElement>(null);
   const brandRef = useRef<HTMLHeadingElement>(null);
@@ -222,6 +225,17 @@ export default function StoryHero() {
           const lr = mobile ? 10 : 28;
           const rad = lerp(100, 0, k);
           clip = `inset(${lerp(tb, 0, k)}% ${lerp(lr, 0, k)}% ${lerp(tb, 0, k)}% ${lerp(lr, 0, k)}% round ${rad}% 0% ${rad}% 0%)`;
+
+          // Keep the opening background blurred until the leaf is halfway open,
+          // then smoothly clear the blur as the leaf finishes expanding.
+          const blurEl = blurRef.current;
+          if (blurEl) {
+            const clear = soft ? 1 : smoothstep(seg(k, 0.5, 1));
+            const px = lerp(OPENING_BLUR_PX, 0, clear);
+            const hasBlur = px > 0.05;
+            blurEl.style.filter = hasBlur ? `blur(${px.toFixed(2)}px)` : "none";
+            blurEl.style.willChange = hasBlur ? "filter" : "auto";
+          }
         } else {
           const k = seg(p, start - 0.05, start);
           clip = soft ? "inset(0% 0% 0% 0%)" : enterClip(i, ease(k));
@@ -412,20 +426,33 @@ export default function StoryHero() {
               }}
               style={{
                 ...fill,
-                transform: i === 0 ? "scale(1.2)" : "scale(1.2)",
+                transform: "scale(1.2)",
                 willChange: "transform",
               }}
             >
-              <div className="hx-kenburns" style={fill}>
-                <Image
-                  src={s.src}
-                  alt={s.alt}
-                  fill
-                  sizes="100vw"
-                  priority={i === 0}
-                  quality={90}
-                  className="object-cover"
-                />
+              <div
+                ref={i === 0 ? blurRef : undefined}
+                style={
+                  i === 0
+                    ? {
+                        ...fill,
+                        filter: `blur(${OPENING_BLUR_PX}px)`,
+                        willChange: "filter",
+                      }
+                    : fill
+                }
+              >
+                <div className="hx-kenburns" style={fill}>
+                  <Image
+                    src={s.src}
+                    alt={s.alt}
+                    fill
+                    sizes="100vw"
+                    priority={i === 0}
+                    quality={90}
+                    className="object-cover"
+                  />
+                </div>
               </div>
             </div>
 

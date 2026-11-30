@@ -6,10 +6,10 @@ import { display } from "@/lib/fonts";
 /**
  * The Hydrogen Rainbow as one pinned, scroll-driven story.
  *
- * The section header scrolls normally; below it a tall area pins a full-screen
- * stage that walks the visitor through each hydrogen colour one at a time.
- * Visitors can also hover any wheel segment for a quick description pop-up
- * or click a segment to jump directly to that colour.
+ * The section header scrolls normally (with the challenges illustration on the right);
+ * below it a tall area pins a full-screen stage that walks the visitor through each
+ * hydrogen colour one at a time. Visitors can also hover any wheel segment for a quick
+ * description pop-up or click a segment to jump directly to that colour.
  */
 
 type Item = {
@@ -26,6 +26,25 @@ type RainbowCopy = {
   desc: string;
   emissionsLabel: string;
   items: Item[];
+};
+
+export type HeaderImage = {
+  src: string;
+  alt: string;
+  caption?: string;
+};
+
+const DEFAULT_HEADER_IMAGE: Record<"en" | "ja", HeaderImage> = {
+  en: {
+    src: "/images/hydrogen-rainbow-challenges.jpg",
+    alt: "Challenges of scaling zero-carbon green hydrogen production across the hydrogen rainbow",
+    caption: "Scaling zero-emission production across global supply chains",
+  },
+  ja: {
+    src: "/images/hydrogen-rainbow-challenges.jpg",
+    alt: "水素のカラー分類とグリーン水素普及に向けた課題のイラスト",
+    caption: "ゼロエミッション水素の量産と供給網の課題",
+  },
 };
 
 /** Scroll length given to each step, in screen heights. Bigger = slower. */
@@ -45,13 +64,18 @@ export default function HydrogenRainbow({
   t,
   lang,
   header,
+  headerImage,
 }: {
   t: RainbowCopy;
   lang: "en" | "ja";
   header?: ReactNode;
+  headerImage?: HeaderImage | null;
 }) {
   const items = t.items;
   const n = items.length;
+
+  const img =
+    headerImage === undefined ? DEFAULT_HEADER_IMAGE[lang] : headerImage;
 
   const sectionRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -175,9 +199,34 @@ export default function HydrogenRainbow({
 
   return (
     <section id="rainbow" aria-label={t.title}>
-      {/* Normal-scrolling header on a light background */}
+      {/* Normal-scrolling split header on a light background */}
       <div className="hx-mint py-16 sm:py-24">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">{header}</div>
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          {img ? (
+            <div className="grid items-center gap-8 md:grid-cols-12 lg:gap-12">
+              <div className="md:col-span-7">{header}</div>
+
+              <div className="md:col-span-5">
+                <figure className="hx-zoom overflow-hidden rounded-3xl border border-line bg-white shadow-sm">
+                  <div className="overflow-hidden bg-mist">
+                    <img
+                      src={img.src}
+                      alt={img.alt}
+                      className="block aspect-[4/3] w-full object-cover"
+                    />
+                  </div>
+                  {img.caption && (
+                    <figcaption className="border-t border-line px-4 py-2.5 text-xs text-ink/60">
+                      {img.caption}
+                    </figcaption>
+                  )}
+                </figure>
+              </div>
+            </div>
+          ) : (
+            header
+          )}
+        </div>
       </div>
 
       {/* Tall scroll area: the pinned stage inside walks through every colour */}

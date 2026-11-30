@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Reveal from "@/components/Reveal";
 import { display } from "@/lib/fonts";
 
@@ -19,6 +12,11 @@ export type EndToEndContent = {
   hurdlesTitle: string;
   hurdles: { n: string; title: string; text: string }[];
 };
+
+// Node (icon circle) height in px. Must match the h-10 class below.
+const NODE = 40;
+// A step counts as reached once its node passes this share of the viewport height.
+const ANCHOR = 0.6;
 
 const STEP_ICONS: ReactNode[] = [
   // 01 Produce: flask
@@ -41,7 +39,7 @@ const STEP_ICONS: ReactNode[] = [
     <circle cx="7" cy="18" r="2" />
   </>,
   // 04 Deliver: check
-  <path d="M20 6 9 17l-5-5" />,
+  <path key="check" d="M20 6 9 17l-5-5" />,
 ];
 
 const icon = (i: number) => STEP_ICONS[i] ?? STEP_ICONS[STEP_ICONS.length - 1];
@@ -53,7 +51,7 @@ function Svg({ i, className }: { i: number; className: string }) {
       className={className}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.7"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
@@ -79,320 +77,242 @@ export default function HydrogenEndToEnd({ t }: { t: EndToEndContent }) {
   const still = useStill();
   const uid = useId();
   const n = t.chain.length;
-  const total = String(n).padStart(2, "0");
 
-  const [sel, setSel] = useState(0);
-  const touched = useRef(false); // true once the visitor takes control
-  const stageRef = useRef<HTMLDivElement>(null);
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const stepRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const hurdlesRef = useRef<HTMLDivElement>(null);
 
-  // One-time, ~4s intro walk through the chain when the stepper first enters
-  // view. Stops the moment the visitor interacts; never runs for reduced motion.
+  const [reached, setReached] = useState(0); // how many steps are done
+  const [fills, setFills] = useState<number[]>(() => Array(n).fill(0)); // line fill per step
+  const [revealed, setRevealed] = useState(false); // hurdles shown (stays on once true)
+
+  // Scroll-driven: the line fills down the timeline, each step lights up as it is
+  // passed, and the hurdles block appears once the last step is complete.
   useEffect(() => {
-    if (still) return;
-    const el = stageRef.current;
-    if (!el) return;
-    let timer: number | undefined;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
-        io.disconnect();
-        let i = 0;
-        timer = window.setInterval(() => {
-          i += 1;
-          if (touched.current || i >= n) {
-            window.clearInterval(timer);
-            return;
-          }
-          setSel(i);
-        }, 1300);
-      },
-      { threshold: 0.6 },
-    );
-    io.observe(el);
+    if (still || n === 0) return;
+    let raf = 0;
+
+    const update = () => {
+      raf = 0;
+      const vh = window.innerHeight;
+      const anchor = vh * ANCHOR;
+      const tops = stepRefs.current.map((el) =>
+        el ? el.getBoundingClientRect().top : Infinity,
+      );
+
+      let count = 0;
+      for (let i = 0; i < n; i++) {
+        if (tops[i] + NODE / 2 <= anchor) count = i + 1;
+        else break;
+      }
+
+      const next = tops.map((top, i) => {
+        const nextTop = tops[i + 1];
+        if (nextTop === undefined || !Number.isFinite(nextTop)) return 0;
+        const f = (anchor - top - NODE / 2) / Math.max(1, nextTop - top);
+        return Math.round(Math.min(1, Math.max(0, f)) * 100) / 100;
+      });
+
+      setReached((prev) => (prev === count ? prev : count));
+      setFills((prev) =>
+        prev.length === next.length && prev.every((v, i) => v === next[i])
+          ? prev
+          : next,
+      );
+
+      // Reveal when the last step is done and the hurdles are entering the viewport,
+      // so the animation is seen. Once shown, it stays shown.
+      const hTop = hurdlesRef.current?.getBoundingClientRect().top;
+      if (count === n && hTop !== undefined && hTop < vh * 0.92) {
+        setRevealed(true);
+      }
+    };
+
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update(); // handles reloads mid-scroll
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
     return () => {
-      io.disconnect();
-      if (timer) window.clearInterval(timer);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (raf) cancelAnimationFrame(raf);
     };
   }, [still, n]);
 
-  const go = (i: number, focus = false) => {
-    const next = Math.min(n - 1, Math.max(0, i));
-    touched.current = true;
-    setSel(next);
-    if (focus) tabRefs.current[next]?.focus();
-  };
+  if (n === 0) return null;
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const map: Record<string, number> = {
-      ArrowRight: sel + 1,
-      ArrowDown: sel + 1,
-      ArrowLeft: sel - 1,
-      ArrowUp: sel - 1,
-      Home: 0,
-      End: n - 1,
-    };
-    if (!(e.key in map)) return;
-    e.preventDefault();
-    go(map[e.key], true);
-  };
-
-  const step = t.chain[sel];
-  const prev = t.chain[sel - 1];
-  const next = t.chain[sel + 1];
-  const num = String(sel + 1).padStart(2, "0");
-  const lastSel = sel === n - 1;
-  const edge = 50 / n; // % inset so the rail runs centre-to-centre of end nodes
+  // Reduced motion: show everything, no scroll effects.
+  const doneCount = still ? n : reached;
+  const showHurdles = still || revealed;
 
   return (
     <section
       id="end-to-end"
       aria-labelledby={`${uid}-title`}
-      className="relative overflow-x-clip border-t border-line bg-[#e2f5ee] py-20 text-ink sm:py-28 lg:py-36"
+      className="relative overflow-x-clip border-t border-line bg-[#e2f5ee] py-16 text-ink sm:py-24 lg:py-28"
     >
-      <style>{`
-        @keyframes hx-e2e-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-        @keyframes hx-e2e-ring{0%{transform:scale(.9);opacity:.55}100%{transform:scale(1.18);opacity:0}}
-        .hx-e2e-in{animation:hx-e2e-in .45s cubic-bezier(.22,1,.36,1) both}
-        .hx-e2e-ring{animation:hx-e2e-ring 2.8s ease-out infinite}
-        @media (prefers-reduced-motion:reduce){.hx-e2e-in,.hx-e2e-ring{animation:none}}
-      `}</style>
-
+      {/* Ambient background */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage:
-            "radial-gradient(46rem 24rem at 10% 6%, rgba(16,185,129,0.16), transparent 65%), radial-gradient(44rem 24rem at 92% 12%, rgba(14,165,233,0.14), transparent 65%), radial-gradient(42rem 22rem at 80% 72%, rgba(45,212,191,0.14), transparent 65%), radial-gradient(rgba(4,32,26,0.06) 1px, transparent 1px)",
-          backgroundSize: "100% 100%, 100% 100%, 100% 100%, 24px 24px",
+            "radial-gradient(46rem 24rem at 10% 6%, rgba(16,185,129,0.16), transparent 65%), radial-gradient(44rem 24rem at 92% 12%, rgba(14,165,233,0.14), transparent 65%), radial-gradient(rgba(4,32,26,0.055) 1px, transparent 1px)",
+          backgroundSize: "100% 100%, 100% 100%, 24px 24px",
         }}
       />
 
       <div className="relative mx-auto max-w-6xl px-5 sm:px-8">
-        {/* Header: title left, description right */}
+        {/* Section header */}
         <Reveal>
-          <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:items-end lg:gap-16">
+          <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr] lg:items-end lg:gap-16">
             <div>
-              <p className="inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.22em] text-emerald-800">
-                <span className="hx-bar h-px w-8" aria-hidden />
+              <p className="text-sm font-medium text-emerald-800">
                 {t.eyebrow}
               </p>
               <h2
                 id={`${uid}-title`}
-                className={`${display.className} mt-4 text-balance text-3xl font-semibold tracking-tight text-ink sm:text-5xl`}
+                className={`${display.className} mt-2 text-balance text-[1.75rem] font-semibold leading-tight text-ink sm:text-4xl lg:text-5xl`}
               >
                 {t.title}
               </h2>
             </div>
-            <p className="text-pretty text-base leading-7 text-ink/75 sm:text-lg sm:leading-8">
+            <p className="text-pretty text-[15px] leading-7 text-ink/75 sm:text-base">
               {t.desc}
             </p>
           </div>
         </Reveal>
 
-        {/* Stage selector + detail panel */}
-        <div ref={stageRef} className="mt-12 sm:mt-16">
-          {/* Rail */}
-          <div
-            role="tablist"
-            aria-orientation="horizontal"
-            onKeyDown={onKeyDown}
-            className="relative grid"
-            style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
-          >
-            <span
-              aria-hidden
-              className="absolute top-7 h-[2px] rounded-full bg-ink/10"
-              style={{ left: `${edge}%`, right: `${edge}%` }}
-            />
-            <span
-              aria-hidden
-              className="absolute top-7 h-[2px] origin-left rounded-full bg-gradient-to-r from-sky via-emerald-500 to-leaf transition-transform duration-700 ease-out motion-reduce:transition-none"
-              style={{
-                left: `${edge}%`,
-                right: `${edge}%`,
-                transform: `scaleX(${n > 1 ? sel / (n - 1) : 1})`,
-              }}
-            />
+        {/* Vertical process: top to bottom, driven by scroll */}
+        <ol className="mx-auto mt-10 max-w-3xl sm:mt-14">
+          {t.chain.map((s, i) => {
+            const on = i < doneCount;
+            const isLast = i === n - 1;
+            const fill = still ? 1 : (fills[i] ?? 0);
 
-            {t.chain.map((s, i) => {
-              const selected = i === sel;
-              const done = i < sel;
-              const final = i === n - 1;
-              return (
-                <button
-                  key={s.title}
-                  ref={(el) => {
-                    tabRefs.current[i] = el;
-                  }}
-                  type="button"
-                  role="tab"
-                  id={`${uid}-tab-${i}`}
-                  aria-selected={selected}
-                  aria-controls={`${uid}-panel`}
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => go(i)}
-                  className="group relative z-10 flex flex-col items-center gap-3 rounded-2xl px-1 pb-2 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-                >
-                  <span
-                    className={`grid h-14 w-14 place-items-center rounded-full border transition-[transform,background-color,border-color,color,box-shadow] duration-300 motion-reduce:transition-none ${
-                      selected
-                        ? final
-                          ? "scale-110 border-transparent bg-gradient-to-br from-sky to-leaf text-[#04201a] shadow-[0_14px_30px_-6px_rgba(16,185,129,0.5)]"
-                          : "scale-110 border-emerald-700 bg-emerald-700 text-white shadow-[0_14px_30px_-8px_rgba(4,120,87,0.55)]"
-                        : done
-                          ? "border-emerald-500 bg-emerald-50 text-emerald-800"
-                          : "border-ink/15 bg-white text-ink/55 group-hover:border-emerald-500/60 group-hover:text-ink/80"
-                    }`}
-                  >
-                    <Svg i={i} className="h-6 w-6" />
-                  </span>
-                  <span
-                    className={`text-[13px] font-semibold leading-tight transition-colors motion-reduce:transition-none sm:text-sm ${
-                      selected
-                        ? "text-ink"
-                        : "text-ink/65 group-hover:text-ink/90"
-                    }`}
-                  >
-                    {s.title}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Panel */}
-          <div
-            role="tabpanel"
-            id={`${uid}-panel`}
-            aria-labelledby={`${uid}-tab-${sel}`}
-            tabIndex={0}
-            className="mt-8 overflow-hidden rounded-[2rem] border border-emerald-900/10 bg-white shadow-[0_24px_56px_-24px_rgba(4,120,87,0.22)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700 sm:mt-10"
-          >
-            <div
-              key={sel}
-              className="hx-e2e-in grid items-center gap-8 p-6 sm:p-10 lg:grid-cols-[1.2fr_0.8fr] lg:gap-14 lg:p-14"
-            >
-              <div>
-                <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 font-mono text-xs font-medium tabular-nums tracking-wider text-emerald-800 ring-1 ring-emerald-500/25">
-                  {num} / {total}
-                </span>
-                <h3
-                  className={`${display.className} mt-4 text-3xl font-semibold tracking-tight text-ink sm:text-4xl`}
-                >
-                  {step.title}
-                </h3>
-                <p className="mt-4 max-w-xl text-pretty text-base leading-7 text-ink/75 sm:text-lg sm:leading-8">
-                  {step.text}
-                </p>
-
-                <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => go(sel - 1, true)}
-                    disabled={!prev}
-                    aria-label={prev?.title}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-ink/15 bg-white px-4 text-sm font-semibold text-ink transition-colors hover:border-emerald-500/60 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:pointer-events-none disabled:opacity-0 motion-reduce:transition-none"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden
-                    >
-                      <path d="m15 18-6-6 6-6" />
-                    </svg>
-                    {prev?.title}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => go(sel + 1, true)}
-                    disabled={!next}
-                    aria-label={next?.title}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-emerald-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:pointer-events-none disabled:opacity-0 motion-reduce:transition-none"
-                  >
-                    {next?.title}
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden
-                    >
-                      <path d="m9 18 6-6-6-6" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              {/* Stage emblem (decorative) */}
-              <div
-                aria-hidden
-                className="relative mx-auto hidden aspect-square w-full max-w-[18rem] place-items-center lg:grid"
+            return (
+              <li
+                key={s.title}
+                ref={(el) => {
+                  stepRefs.current[i] = el;
+                }}
+                aria-current={i === doneCount - 1 ? "step" : undefined}
+                className="relative flex gap-4 pb-8 last:pb-0 sm:gap-6 sm:pb-10"
               >
-                <span className="hx-e2e-ring absolute inset-6 rounded-full border border-emerald-500/40" />
-                <span className="absolute inset-0 rounded-full border border-ink/10" />
-                <span className="absolute inset-10 rounded-full border border-dashed border-ink/15" />
-                <span
-                  className={`relative grid h-32 w-32 place-items-center rounded-full ${
-                    lastSel
-                      ? "bg-gradient-to-br from-sky to-leaf text-[#04201a]"
-                      : "bg-gradient-to-br from-emerald-600 to-teal-700 text-white"
-                  } shadow-[0_24px_48px_-16px_rgba(4,120,87,0.55)]`}
-                >
-                  <Svg i={sel} className="h-14 w-14" />
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Hurdles: editorial list on a dark block */}
-        <Reveal>
-          <div className="hx-forest relative mt-20 overflow-hidden rounded-[2rem] p-7 text-white shadow-[0_24px_60px_-15px_rgba(4,32,26,0.35)] sm:mt-28 sm:p-10 lg:p-14">
-            <span
-              aria-hidden
-              className="hx-bar absolute inset-x-0 top-0 h-[3px]"
-            />
-            <div className="grid gap-10 lg:grid-cols-[0.85fr_1.4fr] lg:gap-16">
-              <h3
-                className={`${display.className} text-pretty text-2xl font-medium leading-snug text-white sm:text-3xl lg:sticky lg:top-24 lg:self-start`}
-              >
-                {t.hurdlesTitle}
-              </h3>
-
-              <ol className="divide-y divide-white/15 border-y border-white/15">
-                {t.hurdles.map((h) => (
-                  <li
-                    key={h.n}
-                    className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1 py-6 sm:gap-x-8 sm:py-7"
+                {/* Line to the next step: fills as you scroll */}
+                {!isLast && (
+                  <span
+                    aria-hidden
+                    className="absolute bottom-1 left-5 top-[44px] w-0.5 -translate-x-1/2 overflow-hidden rounded-full bg-ink/10"
                   >
                     <span
-                      className={`${display.className} row-span-2 text-3xl font-semibold tabular-nums text-emerald-300 sm:text-4xl`}
+                      className="block h-full origin-top bg-emerald-600"
+                      style={{ transform: `scaleY(${fill})` }}
+                    />
+                  </span>
+                )}
+
+                {/* Node */}
+                <span
+                  className={`relative z-10 grid h-10 w-10 shrink-0 place-items-center rounded-full border transition-colors duration-300 motion-reduce:transition-none ${
+                    on
+                      ? "border-emerald-700 bg-emerald-700 text-white"
+                      : "border-ink/15 bg-white text-ink/45"
+                  }`}
+                >
+                  <Svg i={i} className="h-[18px] w-[18px]" />
+                </span>
+
+                {/* Content */}
+                <div
+                  className={`min-w-0 flex-1 pt-1 transition-opacity duration-300 motion-reduce:transition-none ${
+                    on ? "opacity-100" : "opacity-50"
+                  }`}
+                >
+                  <p
+                    className={`font-mono text-xs font-medium tabular-nums transition-colors duration-300 motion-reduce:transition-none ${
+                      on ? "text-emerald-800" : "text-ink/55"
+                    }`}
+                  >
+                    {String(i + 1).padStart(2, "0")}
+                  </p>
+                  <h3
+                    className={`${display.className} mt-0.5 text-xl font-semibold leading-snug text-ink sm:text-2xl`}
+                  >
+                    {s.title}
+                  </h3>
+                  <p className="mt-1.5 max-w-xl text-pretty text-[15px] leading-7 text-ink/70">
+                    {s.text}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        {/* Hurdles: appear with an animation once the whole process is done */}
+        {t.hurdles.length > 0 && (
+          <div
+            ref={hurdlesRef}
+            className={`mt-10 transition-[opacity,transform] duration-700 ease-out motion-reduce:transition-none sm:mt-14 ${
+              showHurdles
+                ? "translate-y-0 scale-100 opacity-100"
+                : "translate-y-10 scale-[0.97] opacity-0"
+            }`}
+          >
+            <div className="hx-forest relative overflow-clip rounded-2xl p-6 text-white shadow-[0_28px_68px_-18px_rgba(4,32,26,0.4)] sm:p-10 lg:p-12">
+              <div className="relative grid gap-8 lg:grid-cols-[0.82fr_1.45fr] lg:gap-12">
+                <div className="lg:sticky lg:top-24 lg:self-start">
+                  <span className="font-mono text-xs font-medium tabular-nums text-emerald-300/85">
+                    {t.hurdles[0]?.n} — {t.hurdles[t.hurdles.length - 1]?.n}
+                  </span>
+                  <h3
+                    className={`${display.className} mt-3 text-pretty text-2xl font-semibold leading-snug text-white sm:text-3xl`}
+                  >
+                    {t.hurdlesTitle}
+                  </h3>
+                </div>
+
+                <ol className="space-y-3 sm:space-y-4">
+                  {t.hurdles.map((h, i) => (
+                    <li
+                      key={h.n}
+                      style={{
+                        transitionDelay: showHurdles
+                          ? `${250 + i * 150}ms`
+                          : "0ms",
+                      }}
+                      className={`group rounded-xl border border-white/10 bg-white/[0.03] p-4 transition-[opacity,transform,background-color,border-color] duration-500 hover:border-emerald-400/30 hover:bg-white/[0.06] motion-reduce:transition-none sm:p-5 ${
+                        showHurdles
+                          ? "translate-y-0 opacity-100"
+                          : "translate-y-4 opacity-0"
+                      }`}
                     >
-                      {h.n}
-                    </span>
-                    <h4
-                      className={`${display.className} text-lg font-semibold text-white sm:text-xl`}
-                    >
-                      {h.title}
-                    </h4>
-                    <p className="text-sm leading-6 text-white/80 sm:text-[15px] sm:leading-7">
-                      {h.text}
-                    </p>
-                  </li>
-                ))}
-              </ol>
+                      <div className="grid grid-cols-[auto_1fr] items-start gap-x-4 sm:gap-x-5">
+                        <span
+                          className={`${display.className} grid h-10 w-10 place-items-center rounded-lg border border-emerald-400/25 bg-emerald-400/10 text-base font-semibold tabular-nums text-emerald-300`}
+                        >
+                          {h.n}
+                        </span>
+                        <div className="min-w-0">
+                          <h4
+                            className={`${display.className} text-lg font-semibold leading-snug text-white`}
+                          >
+                            {h.title}
+                          </h4>
+                          <p className="mt-1.5 text-pretty text-sm leading-6 text-white/75 sm:text-[15px] sm:leading-7">
+                            {h.text}
+                          </p>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             </div>
           </div>
-        </Reveal>
+        )}
       </div>
     </section>
   );

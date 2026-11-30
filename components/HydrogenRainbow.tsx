@@ -1,5 +1,6 @@
 "use client";
 
+import Image, { type StaticImageData } from "next/image";
 import {
   useEffect,
   useId,
@@ -18,6 +19,7 @@ type RainbowItem = {
   text: string;
   highlight?: boolean;
 };
+
 type RainbowContent = {
   emissionsLabel: string;
   items: RainbowItem[];
@@ -29,6 +31,25 @@ type RainbowContent = {
     hurdlesTitle: string;
     hurdles: { n: string; title: string; text: string }[];
   };
+};
+
+export type HeaderImage = {
+  src: string | StaticImageData;
+  alt: string;
+  caption?: string;
+};
+
+const DEFAULT_HEADER_IMAGE: Record<"en" | "ja", HeaderImage> = {
+  en: {
+    src: "/images/hydrogen-rainbow-challenges.jpg",
+    alt: "Challenges of scaling zero-carbon green hydrogen production across the hydrogen rainbow",
+    caption: "Scaling zero-emission production across global supply chains",
+  },
+  ja: {
+    src: "/images/hydrogen-rainbow-challenges.jpg",
+    alt: "水素のカラー分類とグリーン水素普及に向けた課題のイラスト",
+    caption: "ゼロエミッション水素の量産と供給網の課題",
+  },
 };
 
 /** Order matches CONTENT.rainbow.items: gray, blue, turquoise, brown/black, pink, yellow, white, green */
@@ -66,6 +87,7 @@ const TONES = [
   "good",
 ] as const;
 type Tone = (typeof TONES)[number];
+
 const LEVEL_CLS: Record<Tone, string> = {
   bad: "bg-rose-500",
   mid: "bg-amber-500",
@@ -364,9 +386,6 @@ const BY: Record<Mode, { c: string; ic: IconKey }> = {
 
 /* ------------------------------------------------------------------ */
 /* Animated beam diagram                                               */
-/* Idea from 21st.dev "Animated Beam" (Magic UI): icon nodes joined   */
-/* by curved paths with a glow that travels along each one. Rewritten  */
-/* here without extra dependencies.                                    */
 /* ------------------------------------------------------------------ */
 
 function useStill() {
@@ -653,10 +672,12 @@ export default function HydrogenRainbow({
   t,
   lang,
   header,
+  headerImage,
 }: {
   t: RainbowContent;
   lang: "en" | "ja";
   header: ReactNode;
+  headerImage?: HeaderImage | null;
 }) {
   const ui = UI[lang];
   const n = t.items.length;
@@ -664,6 +685,9 @@ export default function HydrogenRainbow({
   const [auto, setAuto] = useState(true);
   const still = useStill();
   const listRef = useRef<HTMLDivElement>(null);
+
+  const img =
+    headerImage === undefined ? DEFAULT_HEADER_IMAGE[lang] : headerImage;
 
   useEffect(() => {
     if (!auto || still) return;
@@ -705,7 +729,6 @@ export default function HydrogenRainbow({
 
   const c = t.items[sel];
   const tone = TONES[sel];
-  const e2e = t.endToEnd;
   const flow = FLOW[lang][sel];
   const flowLabel = `${flow.inputs
     .map((i) => i.t)
@@ -733,11 +756,39 @@ export default function HydrogenRainbow({
   return (
     <section id="rainbow" className="hx-mint py-16 sm:py-24 lg:py-32">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        {header}
+        {/* Split header: copy on left, challenges illustration on right */}
+        {img ? (
+          <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
+            <div className="lg:col-span-7">{header}</div>
+
+            <div className="lg:col-span-5">
+              <Reveal>
+                <figure className="overflow-hidden rounded-3xl border border-line bg-white">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-mist sm:aspect-[16/10] lg:aspect-[4/3]">
+                    <Image
+                      src={img.src}
+                      alt={img.alt}
+                      fill
+                      sizes="(min-width: 1024px) 40vw, 100vw"
+                      className="object-cover"
+                    />
+                  </div>
+                  {img.caption && (
+                    <figcaption className="border-t border-line px-4 py-2.5 text-xs text-ink/60">
+                      {img.caption}
+                    </figcaption>
+                  )}
+                </figure>
+              </Reveal>
+            </div>
+          </div>
+        ) : (
+          header
+        )}
 
         {/* pill tabs */}
         <Reveal>
-          <p className="mt-10 text-sm text-ink/50 sm:mt-12">{ui.hint}</p>
+          <p className="mt-10 text-sm text-ink/50 sm:mt-14">{ui.hint}</p>
           <div
             ref={listRef}
             role="tablist"

@@ -2,7 +2,6 @@
 
 import Reveal from "@/components/Reveal";
 import InvestorForm from "@/components/InvestorForm";
-import SectionHeader from "@/components/SectionHeader";
 import { company } from "@/lib/company";
 import { display } from "@/lib/fonts";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -83,49 +82,35 @@ const COPY = {
   },
 } as const;
 
+const iconProps = {
+  viewBox: "0 0 24 24",
+  className: "h-4 w-4",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.5,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+};
+
 const Pin = () => (
-  <svg
-    viewBox="0 0 24 24"
-    className="h-5 w-5"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
+  <svg {...iconProps}>
     <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" />
     <circle cx="12" cy="9.5" r="2.5" />
   </svg>
 );
 const Phone = () => (
-  <svg
-    viewBox="0 0 24 24"
-    className="h-5 w-5"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
+  <svg {...iconProps}>
     <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />
   </svg>
 );
 const Check = () => (
-  <svg
-    viewBox="0 0 24 24"
-    className="h-3.5 w-3.5"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.4"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
+  <svg {...iconProps} className="h-3 w-3" strokeWidth={2}>
     <path d="M5 12.5l4.5 4.5L19 7.5" />
   </svg>
 );
+
+const sideLabel = "text-xs font-medium text-ink/55";
 
 export default function ContactSection() {
   const { lang } = useLanguage();
@@ -135,20 +120,28 @@ export default function ContactSection() {
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${hq.address} ${hq.city}`)}`;
 
   return (
-    <section id="contact" className="hx-mint py-16 sm:py-24 lg:py-32">
+    <section id="contact" className="hx-mint py-12 sm:py-16 lg:py-24">
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <SectionHeader index="11" eyebrow={c.eyebrow} title={c.title}>
-          {c.desc}
-        </SectionHeader>
+        <div className="max-w-2xl">
+          <p className="text-sm font-medium text-emerald-800">{c.eyebrow}</p>
+          <h2
+            className={`${display.className} mt-2 text-balance text-[1.75rem] font-semibold leading-tight text-ink sm:text-4xl lg:text-5xl`}
+          >
+            {c.title}
+          </h2>
+          <p className="mt-3 text-pretty text-[15px] leading-7 text-ink/70 sm:text-base">
+            {c.desc}
+          </p>
+        </div>
 
         <Reveal delay={60}>
-          <ul className="mt-8 flex flex-wrap gap-2.5">
+          <ul className="mt-6 flex flex-wrap gap-2">
             {c.badges.map((b) => (
               <li
                 key={b}
-                className="inline-flex items-center gap-2 rounded-full border border-emerald-900/10 bg-white/80 px-4 py-2 text-xs font-medium text-ink/75 shadow-sm backdrop-blur sm:text-sm"
+                className="inline-flex items-center gap-1.5 rounded-full border border-ink/10 bg-white px-3 py-1.5 text-xs font-medium text-ink/75 sm:text-[13px]"
               >
-                <span className="grid h-5 w-5 place-items-center rounded-full bg-gradient-to-br from-sky to-leaf text-[#04201a]">
+                <span className="text-emerald-700">
                   <Check />
                 </span>
                 {b}
@@ -157,49 +150,25 @@ export default function ContactSection() {
           </ul>
         </Reveal>
 
-        <div className="mt-8 grid items-stretch gap-6 lg:mt-10 lg:grid-cols-5 lg:gap-8">
-          {/* Info panel: same forest green as the navbar, stat band and footer */}
-          <Reveal className="lg:col-span-2">
-            <aside className="hx-forest relative flex h-full flex-col gap-8 overflow-hidden rounded-[2rem] p-7 text-white shadow-2xl shadow-emerald-950/25 sm:p-9">
-              <div
-                className="hx-bar absolute inset-x-0 top-0 h-1"
-                aria-hidden
-              />
-              {/* leaf + bolt watermark, same emblem as the hero */}
-              <svg
-                viewBox="0 0 64 64"
-                aria-hidden
-                className="pointer-events-none absolute -bottom-10 -right-10 h-64 w-64 text-emerald-300/10"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.2"
-              >
-                <path
-                  d="M10 54C10 26 28 8 56 8c0 28-16 46-46 46Z"
-                  strokeLinejoin="round"
-                />
-                <path d="M10 54 38 26" strokeLinecap="round" />
-                <path
-                  d="M36 17 24 35h9l-3 13 14-20h-9l3-11Z"
-                  fill="currentColor"
-                  stroke="none"
-                />
-              </svg>
-
-              <div className="relative">
-                <h3 className="text-[11px] font-medium uppercase tracking-[0.22em] text-emerald-300/80">
-                  {c.audienceTitle}
-                </h3>
-                <ul className="mt-4 space-y-4">
+        {/* One card: info panel + form, split by a single divider line */}
+        <Reveal delay={100}>
+          <div className="mt-6 grid overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-sm lg:mt-8 lg:grid-cols-[2fr_3fr]">
+            {/* Info panel */}
+            <aside className="space-y-6 bg-mist/60 p-5 sm:p-7 lg:p-8">
+              <div>
+                <h3 className={sideLabel}>{c.audienceTitle}</h3>
+                <ul className="mt-3 space-y-3">
                   {c.audiences.map(([t, d]) => (
                     <li key={t} className="flex gap-3">
                       <span
-                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-leaf"
+                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600"
                         aria-hidden
                       />
                       <span>
-                        <span className="block text-sm font-semibold">{t}</span>
-                        <span className="block text-sm leading-6 text-white/60">
+                        <span className="block text-sm font-medium text-ink">
+                          {t}
+                        </span>
+                        <span className="block text-sm leading-5 text-ink/65">
                           {d}
                         </span>
                       </span>
@@ -208,18 +177,14 @@ export default function ContactSection() {
                 </ul>
               </div>
 
-              <div className="relative h-px bg-gradient-to-r from-sky/40 via-leaf/40 to-transparent" />
-
-              <dl className="relative space-y-4">
-                <div className="flex gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 transition hover:border-emerald-300/30 hover:bg-white/10">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-leaf">
+              <dl className="space-y-4 border-t border-ink/10 pt-5">
+                <div className="flex gap-3">
+                  <span className="mt-0.5 text-emerald-700">
                     <Pin />
                   </span>
                   <div className="min-w-0">
-                    <dt className="text-[11px] uppercase tracking-[0.2em] text-emerald-300/80">
-                      {c.hqTitle}
-                    </dt>
-                    <dd className="mt-1 text-sm leading-6 text-white/80">
+                    <dt className={sideLabel}>{c.hqTitle}</dt>
+                    <dd className="mt-1 text-sm leading-6 text-ink/80">
                       {hq.city}
                       <br />
                       {hq.address}
@@ -228,25 +193,23 @@ export default function ContactSection() {
                         href={mapUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-1 inline-block text-xs font-medium text-leaf underline-offset-4 hover:underline"
+                        className="mt-0.5 inline-block text-[13px] font-medium text-emerald-800 underline-offset-4 transition-colors hover:text-emerald-900 hover:underline"
                       >
                         {c.map} ↗
                       </a>
                     </dd>
                   </div>
                 </div>
-                <div className="flex gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 transition hover:border-emerald-300/30 hover:bg-white/10">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-leaf">
+                <div className="flex gap-3">
+                  <span className="mt-0.5 text-emerald-700">
                     <Phone />
                   </span>
                   <div>
-                    <dt className="text-[11px] uppercase tracking-[0.2em] text-emerald-300/80">
-                      {c.phone}
-                    </dt>
+                    <dt className={sideLabel}>{c.phone}</dt>
                     <dd className="mt-1 text-sm">
                       <a
                         href={tel}
-                        className="text-white/80 transition hover:text-leaf"
+                        className="text-ink/80 transition-colors hover:text-emerald-800"
                       >
                         {hq.phone}
                       </a>
@@ -255,19 +218,19 @@ export default function ContactSection() {
                 </div>
               </dl>
 
-              <div className="relative">
-                <h3 className="text-[11px] font-medium uppercase tracking-[0.22em] text-emerald-300/80">
-                  {c.nextTitle}
-                </h3>
-                <ol className="mt-4 space-y-4">
+              <div className="border-t border-ink/10 pt-5">
+                <h3 className={sideLabel}>{c.nextTitle}</h3>
+                <ol className="mt-3 space-y-3">
                   {c.next.map(([t, d], i) => (
                     <li key={t} className="flex gap-3">
-                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gradient-to-br from-sky to-leaf text-xs font-semibold text-[#04201a]">
+                      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-700 text-[11px] font-medium tabular-nums text-white">
                         {i + 1}
                       </span>
                       <span>
-                        <span className="block text-sm font-semibold">{t}</span>
-                        <span className="block text-sm leading-6 text-white/60">
+                        <span className="block text-sm font-medium text-ink">
+                          {t}
+                        </span>
+                        <span className="block text-sm leading-5 text-ink/65">
                           {d}
                         </span>
                       </span>
@@ -276,45 +239,30 @@ export default function ContactSection() {
                 </ol>
               </div>
             </aside>
-          </Reveal>
 
-          {/* Form card */}
-          <Reveal className="lg:col-span-3" delay={100}>
-            <div className="relative h-full overflow-hidden rounded-[2rem] border border-emerald-900/10 bg-white p-6 shadow-2xl shadow-emerald-950/10 sm:p-10">
-              <div
-                className="hx-bar absolute inset-x-0 top-0 h-1"
-                aria-hidden
-              />
+            {/* Form panel. Divider is a horizontal line on mobile, vertical from lg up */}
+            <div className="border-t border-ink/10 p-5 sm:p-7 lg:border-l lg:border-t-0 lg:p-8">
               <h3
-                className={`${display.className} text-2xl font-semibold tracking-tight text-ink sm:text-3xl`}
+                className={`${display.className} text-xl font-semibold text-ink sm:text-2xl`}
               >
                 {c.formTitle}
               </h3>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-ink/60 sm:text-[15px]">
+              <p className="mt-1.5 max-w-xl text-sm leading-6 text-ink/65">
                 {c.formSub}
               </p>
-              <div className="mt-8">
-                <InvestorForm />
+              <div className="mt-5">
+                <InvestorForm embedded />
               </div>
-              <p className="mt-6 flex items-center gap-2 border-t border-line pt-4 text-xs leading-5 text-ink/50">
-                <svg
-                  viewBox="0 0 24 24"
-                  className="h-4 w-4 shrink-0 text-teal"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden
-                >
+              <p className="mt-5 flex items-center gap-2 border-t border-ink/10 pt-4 text-xs leading-5 text-ink/55">
+                <svg {...iconProps} className="h-4 w-4 shrink-0 text-ink/50">
                   <rect x="5" y="11" width="14" height="9" rx="2" />
                   <path d="M8 11V8a4 4 0 0 1 8 0v3" />
                 </svg>
                 {c.privacy}
               </p>
             </div>
-          </Reveal>
-        </div>
+          </div>
+        </Reveal>
       </div>
     </section>
   );

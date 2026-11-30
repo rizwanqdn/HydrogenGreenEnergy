@@ -29,20 +29,21 @@ const links = [
   { href: "#leadership", id: "leadership", en: "Leadership", ja: "経営陣" },
 ];
 
-/* Drawer-style 3D fold, as in the reference: the bar folds open downward into
-   one horizontal row of items, the items arrive one after another, and the
-   whole page (#page-shell) is pushed down and tilts back in 3D underneath.
-   Colours match .hx-forest, the stat band and the footer. */
+/* Drawer-style 3D fold: the bar folds open downward into one horizontal row of
+   items, the items arrive one after another, and #page-shell is pushed down and
+   tilts back in 3D underneath. Colours match .hx-forest, the stat band and the
+   footer. */
 const FOLD_CSS = `
 .fm-root{position:fixed;inset:0;z-index:40;perspective:1800px;perspective-origin:50% 0;visibility:hidden;pointer-events:none;transition:visibility 0s linear 850ms}
 .fm-root[data-open="true"]{visibility:visible;pointer-events:auto;transition-delay:0s}
 .fm-scrim{position:absolute;inset:0;border:0;padding:0;background:transparent;cursor:default}
-.fm-panel{position:absolute;top:0;left:0;right:0;max-height:calc(100dvh - 1.5rem);overflow-y:auto;transform-origin:50% 0;transform:rotateX(-92deg);backface-visibility:hidden;will-change:transform;
+.fm-panel{position:absolute;top:0;left:0;right:0;max-height:calc(100dvh - 1.5rem);overflow-x:hidden;overflow-y:auto;scrollbar-width:none;transform-origin:50% 0;transform:rotateX(-92deg);backface-visibility:hidden;will-change:transform;
   background:radial-gradient(48rem 18rem at 85% 0%,rgba(16,185,129,.26),transparent 62%),radial-gradient(40rem 16rem at 0% 100%,rgba(14,165,233,.16),transparent 62%),#04201a;
-  border-radius:0 0 32px 32px;border-bottom:1px solid rgba(255,255,255,.1);box-shadow:0 24px 60px -20px rgba(0,0,0,.55);
+  border-radius:0 0 32px 32px;box-shadow:inset 0 -1px 0 rgba(255,255,255,.1),0 24px 60px -20px rgba(0,0,0,.55);
   transition:transform 800ms cubic-bezier(.76,0,.24,1) 120ms}
+.fm-panel::-webkit-scrollbar{display:none}
 .fm-root[data-open="true"] .fm-panel{transform:rotateX(0);transition-delay:0s}
-.fm-panel::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,0) 55%);opacity:1;transition:opacity 700ms ease}
+.fm-panel::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,0) 55%);opacity:1;transition:opacity 700ms ease}
 .fm-root[data-open="true"] .fm-panel::after{opacity:0}
 .fm-item{opacity:0;transform:translate3d(0,-16px,0) rotateX(-45deg);transform-origin:50% 0;transition:opacity 250ms ease,transform 250ms ease}
 .fm-root[data-open="true"] .fm-item{opacity:1;transform:none;transition:opacity 600ms ease,transform 900ms cubic-bezier(.16,1,.3,1);transition-delay:calc(380ms + var(--k) * 60ms)}
@@ -51,7 +52,7 @@ const FOLD_CSS = `
 .fm-link:hover,.fm-link:focus-visible,.fm-link[data-active="true"]{color:#fff}
 .fm-link:hover::after,.fm-link:focus-visible::after,.fm-link[data-active="true"]::after{transform:scaleX(1)}
 .fm-link:focus-visible{outline:2px solid #4ade80;outline-offset:4px;border-radius:6px}
-body[data-fm-bg]{background:#04201a}
+html:has(body[data-fm-bg]),body[data-fm-bg]{background:#04201a}
 #page-shell{clip-path:inset(var(--fm-sy,0px) 0 var(--fm-bt,0px) 0 round 0px);transition:transform 900ms cubic-bezier(.76,0,.24,1),clip-path 900ms cubic-bezier(.76,0,.24,1),filter 600ms ease}
 body[data-menu="open"] #page-shell{clip-path:inset(var(--fm-sy,0px) 0 var(--fm-bt,0px) 0 round 32px);transform:perspective(1400px) translate3d(0,calc(var(--fm-h,7rem) + 16px),-120px) rotateX(7deg) scale(.93);transform-origin:50% var(--fm-sy,0px);filter:brightness(.88)}
 @media (prefers-reduced-motion:reduce){
@@ -145,6 +146,10 @@ export default function Navbar() {
     };
     measureRef.current = measure;
     measure();
+
+    const ro = panelRef.current ? new ResizeObserver(measure) : null;
+    if (panelRef.current) ro?.observe(panelRef.current);
+
     body.dataset.menu = "open";
     body.dataset.fmBg = "1";
     window.dispatchEvent(new Event("fm:menu"));
@@ -176,6 +181,7 @@ export default function Navbar() {
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", measure);
     return () => {
+      ro?.disconnect();
       delete body.dataset.menu;
       window.removeEventListener("wheel", stop);
       window.removeEventListener("touchmove", stop);
@@ -285,10 +291,10 @@ export default function Navbar() {
 
       {/* ------------------------------- BAR -------------------------------- */}
       <div
-        className={`relative z-50 rounded-b-[28px] border-b transition-[background-color,box-shadow,border-color] duration-300 ${
+        className={`relative z-50 rounded-b-[28px] transition-[background-color,box-shadow,border-color] duration-300 ${
           solid
-            ? "border-white/10 bg-[#04201a]/90 backdrop-blur-xl"
-            : "border-transparent bg-transparent"
+            ? "border-b border-white/10 bg-[#04201a]/90 backdrop-blur-xl"
+            : "bg-transparent"
         } ${scrolled && solid && !open ? "shadow-lg shadow-black/20" : ""}`}
       >
         <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-8">
