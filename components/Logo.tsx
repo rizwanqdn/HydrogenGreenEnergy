@@ -16,7 +16,7 @@ type LogoProps = {
  * - Green disc  = renewable energy
  * - Red disc    = Japan (technology, the rising sun)
  * - Overlap     = H₂ covalent bond
- * - Orbit       = clean energy electron circling the molecule
+ * - Orbit       = sky-blue clean energy electron circling the molecule
  */
 export default function Logo({
   size = 40,
@@ -26,6 +26,7 @@ export default function Logo({
   const uid = useId().replace(/:/g, "");
   const clipLeftId = `logo-clip-left-${uid}`;
   const glowId = `logo-glow-${uid}`;
+  const arcId = `logo-arc-${uid}`;
 
   return (
     <svg
@@ -41,9 +42,13 @@ export default function Logo({
           <circle cx="25" cy="32" r="11.5" />
         </clipPath>
         <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#2f9e6f" stopOpacity="0.9" />
-          <stop offset="100%" stopColor="#2f9e6f" stopOpacity="0" />
+          <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.9" />
+          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
         </radialGradient>
+        <linearGradient id={arcId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#38bdf8" />
+          <stop offset="100%" stopColor="#34d399" />
+        </linearGradient>
       </defs>
 
       {/* Subtle outer orbital track */}
@@ -57,13 +62,13 @@ export default function Logo({
         strokeWidth="1.25"
       />
 
-      {/* Animated energy arc along the orbit */}
+      {/* Animated energy arc along the orbit (sky blue to green) */}
       <circle
         cx="32"
         cy="32"
         r="27.5"
         fill="none"
-        stroke="#2f9e6f"
+        stroke={`url(#${arcId})`}
         strokeWidth="1.75"
         strokeLinecap="round"
         strokeDasharray="46 130"
@@ -99,7 +104,7 @@ export default function Logo({
       {/* H₂ Molecule */}
       <g>
         {/* Renewable Green Atom */}
-        <circle cx="25" cy="32" r="11.5" fill="#2f9e6f" />
+        <circle cx="25" cy="32" r="11.5" fill="#22c55e" />
         {/* Japan Rising Sun Atom */}
         <circle cx="39" cy="32" r="11.5" fill="#c8102e" />
         {/* Covalent Bond Overlap */}

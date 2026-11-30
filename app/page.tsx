@@ -1,112 +1,161 @@
 "use client";
 
-import Image from "next/image";
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
 import Reveal from "@/components/Reveal";
-import InvestorForm from "@/components/InvestorForm";
 import { company } from "@/lib/company";
-import Logo from "@/components/Logo";
-import HeroSection from "@/components/HeroSection";
-import HydrideProcess from "@/components/HydrideProcess";
-import SmartEnergyDiagram from "@/components/SmartEnergyDiagram";
+import { BRAND } from "@/lib/brand";
+import StoryHero from "@/components/StoryHero";
+import HydrogenRainbow from "@/components/HydrogenRainbowScroll";
+import HydrogenEndToEnd from "@/components/HydrogenEndToEnd";
 import { useLanguage } from "@/components/LanguageProvider";
+import SectionHeader from "@/components/SectionHeader";
+import ContactSection from "@/components/ContactSection";
+import SiteFooter from "@/components/SiteFooter";
 
 /* -------------------------------------------------------------------------- */
-/*  Helpers                                                                   */
+/*  Green-hydrogen visual layer (palette, motion, helpers)                    */
 /* -------------------------------------------------------------------------- */
 
-function Photo({
-  src,
-  alt,
-  className = "",
-  sizes = "(min-width: 1024px) 50vw, 100vw",
-  priority = false,
-}: {
-  src: string;
-  alt: string;
-  className?: string;
-  sizes?: string;
-  priority?: boolean;
-}) {
-  return (
-    <div className={`relative overflow-hidden ${className}`}>
-      <Image
-        src={src}
-        alt={alt}
-        fill
-        sizes={sizes}
-        priority={priority}
-        className="object-cover"
-      />
-    </div>
-  );
+const HX_CSS = `
+html{scroll-behavior:smooth}
+html,body{overflow-x:clip!important}
+main{overflow:visible!important}
+.hx-kenburns{animation:hx-kb 22s ease-in-out infinite alternate}
+@keyframes hx-kb{from{transform:scale(1) translate3d(0,0,0)}to{transform:scale(1.07) translate3d(-1%,-1%,0)}}
+section[id]{scroll-margin-top:4.5rem}
+.hx-bar{background:linear-gradient(90deg,#0ea5e9,#10b981,#4ade80,#0ea5e9);background-size:200% 100%;animation:hx-pan 7s linear infinite}
+.hx-mint{background:radial-gradient(52rem 26rem at 88% -8%,rgba(16,185,129,.12),transparent 62%),radial-gradient(40rem 22rem at -8% 108%,rgba(14,165,233,.09),transparent 62%),#f2faf6}
+.hx-forest{background:radial-gradient(48rem 26rem at 82% -4%,rgba(16,185,129,.24),transparent 62%),radial-gradient(38rem 24rem at -6% 104%,rgba(14,165,233,.16),transparent 62%),#04201a}
+.hx-shine{position:relative;overflow:hidden}
+.hx-shine::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.16) 50%,transparent 65%);transform:translateX(-130%);animation:hx-shine 7s ease-in-out infinite}
+.hx-marquee{display:flex;width:max-content;animation:hx-marquee 42s linear infinite}
+.hx-marquee:hover{animation-play-state:paused}
+.hx-press{transition-property:transform,background-color,border-color;transition-duration:150ms;transition-timing-function:ease-out}
+.hx-press:active{transform:scale(.97)}
+.hx-zoom img{transition:transform 900ms cubic-bezier(.2,.7,.2,1)}
+.hx-zoom:hover img{transform:scale(1.05)}
+@keyframes hx-pan{to{background-position:200% 0}}
+@keyframes hx-shine{0%,60%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
+@keyframes hx-marquee{to{transform:translateX(-50%)}}
+@keyframes hx-swap{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes hx-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.hx-swap{animation:hx-swap .5s cubic-bezier(.2,.7,.2,1)}
+.hx-fill{transform-origin:left;animation:hx-fill 5.5s linear forwards}
+@media (prefers-reduced-motion:reduce){
+  .hx-swap,.hx-fill{animation:none}
+  html{scroll-behavior:auto}
+  .hx-bar,.hx-shine::after,.hx-marquee,.hx-kenburns{animation:none}
+  .hx-zoom:hover img{transform:none}
 }
+`;
 
-function SectionHeader({
-  index,
-  eyebrow,
-  title,
-  children,
-  dark = false,
-}: {
-  index: string;
-  eyebrow: string;
-  title: ReactNode;
-  children?: ReactNode;
-  dark?: boolean;
-}) {
+function ScrollProgress() {
+  const [p, setP] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const h = document.documentElement;
+        const max = h.scrollHeight - h.clientHeight;
+        setP(max > 0 ? h.scrollTop / max : 0);
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
   return (
-    <Reveal className="max-w-3xl">
-      <div className="mb-5 flex items-center gap-4 text-xs font-medium uppercase tracking-[0.22em]">
-        <span className={dark ? "text-white/40" : "text-ink/35"}>{index}</span>
-        <span className={`h-px w-10 ${dark ? "bg-white/25" : "bg-ink/20"}`} />
-        <span className={dark ? "text-leaf" : "text-teal"}>{eyebrow}</span>
-      </div>
-      <h2
-        className={`text-balance text-3xl font-medium leading-[1.2] tracking-tight sm:text-[2.5rem] ${
-          dark ? "text-white" : "text-ink"
-        }`}
-      >
-        {title}
-      </h2>
-      {children && (
-        <p
-          className={`mt-6 text-base leading-8 sm:text-[17px] ${dark ? "text-white/65" : "text-ink/65"}`}
-        >
-          {children}
-        </p>
-      )}
-    </Reveal>
-  );
-}
-
-const iconPaths: Record<string, ReactNode> = {
-  shield: <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z" />,
-  cube: <path d="M12 3l9 5v8l-9 5-9-5V8l9-5zM12 12l9-4M12 12v9M12 12L3 8" />,
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </>
-  ),
-  bolt: <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />,
-};
-
-function Icon({ name }: { name: keyof typeof iconPaths }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-6 w-6"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <div
       aria-hidden
+      className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-gradient-to-r from-sky via-emerald-500 to-leaf"
+      style={{ transform: `scaleX(${p})` }}
+    />
+  );
+}
+
+const BAND = {
+  en: {
+    stats: [
+      ["< 10 atm", "Low-pressure solid-state hydrogen storage"],
+      ["1/1000", "Of the gas volume once stored in alloy"],
+      ["12 Mt / yr", "Japan’s 2040 hydrogen target"],
+      ["World first", "Metal hydride shipment, Australia to Indonesia"],
+    ],
+    ticker: [
+      "Green hydrogen",
+      "Metal hydride storage",
+      "Zero emissions",
+      "AI energy management",
+      "Japan × Australia",
+      "Export-ready supply chain",
+    ],
+  },
+  ja: {
+    stats: [
+      ["10気圧未満", "低圧・固体での安全な水素貯蔵"],
+      ["1/1000", "合金に貯蔵した際の気体体積比"],
+      ["年間1,200万t", "日本の2040年水素導入目標"],
+      ["世界初", "金属水素化物でのオーストラリア→インドネシア輸送"],
+    ],
+    ticker: [
+      "グリーン水素",
+      "金属水素化物貯蔵",
+      "ゼロエミッション",
+      "AIエネルギー管理",
+      "日本 × オーストラリア",
+      "輸出対応サプライチェーン",
+    ],
+  },
+} as const;
+
+function StatBand({ lang }: { lang: "en" | "ja" }) {
+  const b = BAND[lang];
+  const loop = [...b.ticker, ...b.ticker];
+  return (
+    <section
+      className="hx-forest relative overflow-hidden text-white"
+      aria-label="Highlights"
     >
-      {iconPaths[name]}
-    </svg>
+      <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-8">
+          {b.stats.map(([v, l], i) => (
+            <Reveal key={v} delay={i * 80}>
+              <div className="border-l border-emerald-400/30 pl-4 sm:pl-5">
+                <dt className="bg-gradient-to-r from-sky to-leaf bg-clip-text text-2xl font-semibold tabular-nums tracking-tight text-transparent sm:text-3xl">
+                  {v}
+                </dt>
+                <dd className="mt-1.5 text-pretty text-xs leading-5 text-white/65 sm:text-sm sm:leading-6">
+                  {l}
+                </dd>
+              </div>
+            </Reveal>
+          ))}
+        </dl>
+      </div>
+      <div
+        className="overflow-hidden border-t border-white/10 py-3.5"
+        aria-hidden
+      >
+        <div className="hx-marquee">
+          {loop.map((w, i) => (
+            <span
+              key={i}
+              className="flex shrink-0 items-center gap-6 pr-6 text-xs font-medium uppercase tracking-[0.22em] text-emerald-200/70 sm:text-[13px]"
+            >
+              {w}
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/70" />
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -121,7 +170,7 @@ const CONTENT = {
       title: "A Japanese hydrogen technology company serving the world",
       desc: "Based in Japan, where hydrogen is a national strategic priority, we provide the technology and infrastructure that connect renewable energy to the people and industries that use it, wherever our partners operate.",
       profile: [
-        ["Company name", `${company.legalName} (${company.legalNameJa})`],
+        ["Company name", `${BRAND.name} (${BRAND.tagline.en})`],
         ["Established", company.established],
         [
           "Business",
@@ -172,6 +221,105 @@ const CONTENT = {
           ],
         },
       ],
+    },
+    rainbow: {
+      eyebrow: "The Hydrogen Rainbow",
+      title: "Challenges of the ‘Hydrogen Rainbow’",
+      desc: "When hydrogen emerged as a promising future energy source, researchers began exploring ways to produce and mobilize it on a global scale. The ultimate goal is to produce Green Hydrogen with zero carbon emissions, a journey that has proven far from easy. To distinguish between production methods and their environmental impacts, the energy industry categorizes hydrogen by colour.",
+      emissionsLabel: "CO₂ impact",
+      items: [
+        {
+          name: "Gray hydrogen",
+          hex: "#9ca3af",
+          impact: "High",
+          text: "Produced by heating natural gas with steam, which releases high volumes of CO₂ into the atmosphere.",
+        },
+        {
+          name: "Blue hydrogen",
+          hex: "#0ea5e9",
+          impact: "Reduced",
+          text: "Produced the same way as gray hydrogen, except the resulting CO₂ is captured and stored underground or repurposed rather than released.",
+        },
+        {
+          name: "Turquoise hydrogen",
+          hex: "#14b8a6",
+          impact: "No CO₂",
+          text: "Uses methane pyrolysis to split natural gas without oxygen. This produces zero CO₂ emissions, leaving behind solid carbon instead.",
+        },
+        {
+          name: "Brown & black hydrogen",
+          hex: "#78350f",
+          impact: "Highest",
+          text: "Just as their dark colours suggest, these methods generate the highest CO₂ emissions by gasifying coal (brown lignite or black bituminous coal).",
+        },
+        {
+          name: "Pink hydrogen",
+          hex: "#f472b6",
+          impact: "Zero carbon",
+          text: "Generated using nuclear energy. It produces zero carbon emissions, but remains controversial due to the long-term risks of radioactive waste.",
+        },
+        {
+          name: "Yellow hydrogen",
+          hex: "#facc15",
+          impact: "Grid-dependent",
+          text: "Produced using standard grid power. One of the easiest routes, but rarely zero-emission because most grids still rely heavily on fossil fuels.",
+        },
+        {
+          name: "White hydrogen",
+          hex: "#e2e8f0",
+          impact: "Natural",
+          text: "Naturally occurring hydrogen found in underground geological reservoirs. Access comes down to geographical luck for countries with deposits.",
+        },
+        {
+          name: "Green hydrogen",
+          hex: "#22c55e",
+          impact: "Zero",
+          text: "The only truly clean option, produced by splitting water using 100% renewable electricity from solar panels and wind turbines.",
+          highlight: true,
+        },
+      ],
+      endToEnd: {
+        eyebrow: "The real challenge",
+        title: "Going “green” end-to-end",
+        desc: "Producing green hydrogen is only the first step. To truly achieve zero emissions, the entire supply chain must remain green, from storage and long-distance transport to final delivery.",
+        chain: [
+          {
+            title: "Produce",
+            text: "Split water using 100% solar and wind electricity with zero carbon emissions.",
+          },
+          {
+            title: "Store",
+            text: "Lock hydrogen safely inside solid-state metal hydride alloys below 10 atm.",
+          },
+          {
+            title: "Transport",
+            text: "Ship containerised alloy tanks by road, rail, and sea without cryogenic boil-off.",
+          },
+          {
+            title: "Deliver",
+            text: "Release clean hydrogen on demand for fleets, fuel-cell power, and smart cities.",
+          },
+        ],
+        hurdlesTitle:
+          "For industries and consumers to switch away from fossil fuels, green hydrogen must clear three final hurdles:",
+        hurdles: [
+          {
+            n: "01",
+            title: "Cheaper",
+            text: "It needs to cost less than the fuels it replaces.",
+          },
+          {
+            n: "02",
+            title: "Supported by infrastructure",
+            text: "Widespread production, storage, transport and refuelling infrastructure.",
+          },
+          {
+            n: "03",
+            title: "Available at scale",
+            text: "Readily available in the volumes industries and cities need.",
+          },
+        ],
+      },
     },
     market: {
       eyebrow: "The market",
@@ -225,46 +373,6 @@ const CONTENT = {
       ],
       sourceNote:
         "Consumption split: Hydrogen Europe. Targets as announced by each government, 2020–2023.",
-    },
-    colours: {
-      eyebrow: "Why green",
-      title: "Hydrogen comes in many colours. The world needs green.",
-      desc: "Only hydrogen made from water and renewable electricity delivers a genuinely clean energy carrier. The challenge, and the focus of our technology, is making it cost-effective.",
-      emissionsLabel: "Relative CO₂ emissions",
-      items: [
-        {
-          name: "Green hydrogen",
-          source: "Water + renewable power",
-          co2: 3,
-          note: "Zero / near-zero emissions. Scaling up; cost is the challenge.",
-          tone: "bg-leaf",
-          highlight: true,
-        },
-        {
-          name: "Blue hydrogen",
-          source: "Natural gas + carbon capture",
-          co2: 40,
-          note: "Medium-low emissions. Transitional option.",
-          tone: "bg-sky-600",
-          highlight: false,
-        },
-        {
-          name: "Grey hydrogen",
-          source: "Natural gas (steam reforming)",
-          co2: 75,
-          note: "About 12 kg CO₂ per kg H₂. Cheapest and most widely used today.",
-          tone: "bg-zinc-500",
-          highlight: false,
-        },
-        {
-          name: "Brown hydrogen",
-          source: "Coal gasification",
-          co2: 100,
-          note: "Very high emissions. Inexpensive and highly polluting.",
-          tone: "bg-amber-800",
-          highlight: false,
-        },
-      ],
     },
     technology: {
       eyebrow: "Our technology",
@@ -478,6 +586,7 @@ const CONTENT = {
       desc: "Japanese green hydrogen technology for governments and industry worldwide, for a sustainable global energy future.",
       links: [
         ["About", "#about"],
+        ["Hydrogen rainbow", "#rainbow"],
         ["Market", "#demand"],
         ["Technology", "#technology"],
         ["Track record", "#proof"],
@@ -486,7 +595,7 @@ const CONTENT = {
         ["Leadership", "#leadership"],
         ["Contact", "#contact"],
       ],
-      disclaimer: `© ${company.legalName}. All rights reserved. This website is for general information only. It is not an offer to sell or a solicitation to buy any security and is not investment advice. Market figures and government targets are drawn from public announcements and industry sources and may change. Third-party projects, products and names are referenced as examples of the wider hydrogen industry and remain the property of their respective owners.`,
+      disclaimer: `© ${BRAND.name}. All rights reserved. This website is for general information only. It is not an offer to sell or a solicitation to buy any security and is not investment advice. Market figures and government targets are drawn from public announcements and industry sources and may change. Third-party projects, products and names are referenced as examples of the wider hydrogen industry and remain the property of their respective owners.`,
     },
   },
   ja: {
@@ -495,7 +604,7 @@ const CONTENT = {
       title: "世界へ届ける、日本発の水素テクノロジー企業",
       desc: "水素を国家戦略の柱と位置づける日本を拠点に、再生可能エネルギーと地域・産業を結ぶ水素技術およびインフラを世界中のパートナーへ提供しています。",
       profile: [
-        ["会社名", `${company.legalNameJa}（${company.legalName}）`],
+        ["会社名", `${BRAND.name}（${BRAND.tagline.ja}）`],
         ["設立", company.established],
         [
           "事業内容",
@@ -543,6 +652,105 @@ const CONTENT = {
           ],
         },
       ],
+    },
+    rainbow: {
+      eyebrow: "水素のレインボー",
+      title: "「水素レインボー」の課題",
+      desc: "水素が未来のエネルギー源として期待され始めて以来、研究者たちはそれを世界規模で製造・流通させる方法を模索してきました。究極の目標は、CO₂排出ゼロのグリーン水素を製造することですが、その道のりは決して平坦ではありません。製造方法とその環境負荷を区別するため、エネルギー業界では水素を色で分類しています。",
+      emissionsLabel: "CO₂への影響",
+      items: [
+        {
+          name: "グレー水素",
+          hex: "#9ca3af",
+          impact: "高い",
+          text: "天然ガスを水蒸気とともに加熱して製造。大量のCO₂が大気中に排出されます。",
+        },
+        {
+          name: "ブルー水素",
+          hex: "#0ea5e9",
+          impact: "削減",
+          text: "グレー水素と同じ方法で製造しますが、発生したCO₂は排出せず、地中に貯留または再利用します。",
+        },
+        {
+          name: "ターコイズ水素",
+          hex: "#14b8a6",
+          impact: "CO₂ゼロ",
+          text: "メタン熱分解により、酸素を使わず天然ガスを分解。CO₂は発生せず、代わりに固体の炭素が残ります。",
+        },
+        {
+          name: "ブラウン・ブラック水素",
+          hex: "#78350f",
+          impact: "最大",
+          text: "その色の通り、石炭（褐炭・瀝青炭）のガス化により水素を取り出すため、CO₂排出量が最も多い方法です。",
+        },
+        {
+          name: "ピンク水素",
+          hex: "#f472b6",
+          impact: "炭素ゼロ",
+          text: "原子力エネルギーで製造。炭素排出はゼロですが、放射性廃棄物の長期的リスクから議論があります。",
+        },
+        {
+          name: "イエロー水素",
+          hex: "#facc15",
+          impact: "系統電力次第",
+          text: "一般の系統電力で製造。最も手軽な方法の一つですが、多くの電力網が化石燃料に依存するため、ゼロエミッションとなることは稀です。",
+        },
+        {
+          name: "ホワイト水素",
+          hex: "#e2e8f0",
+          impact: "天然",
+          text: "地下の地質貯留層に自然に存在する水素。採掘できるかどうかは、埋蔵地を持つ国の地理的な幸運に左右されます。",
+        },
+        {
+          name: "グリーン水素",
+          hex: "#22c55e",
+          impact: "ゼロ",
+          text: "太陽光や風力による100%再生可能エネルギー電力で水を分解してつくる、唯一の真にクリーンな選択肢です。",
+          highlight: true,
+        },
+      ],
+      endToEnd: {
+        eyebrow: "本当の課題",
+        title: "エンドツーエンドで「グリーン」であること",
+        desc: "グリーン水素の製造は最初の一歩にすぎません。真のゼロエミッションを実現するには、貯蔵、長距離輸送、最終配送に至るサプライチェーン全体がグリーンでなければなりません。",
+        chain: [
+          {
+            title: "つくる",
+            text: "太陽光・風力100%の電力で水を分解し、CO₂ゼロでグリーン水素を製造。",
+          },
+          {
+            title: "ためる",
+            text: "10気圧未満の低圧で、固体の水素吸蔵合金に安全かつ高密度に貯蔵。",
+          },
+          {
+            title: "はこぶ",
+            text: "極低温損失なく、コンテナ型タンクで陸路・鉄道・海上をそのまま輸送。",
+          },
+          {
+            title: "とどける",
+            text: "必要なときに水素を放出し、モビリティや燃料電池発電、都市へ供給。",
+          },
+        ],
+        hurdlesTitle:
+          "産業や消費者が化石燃料から切り替えるために、グリーン水素は最後の3つのハードルを越える必要があります。",
+        hurdles: [
+          {
+            n: "01",
+            title: "より安く",
+            text: "既存の燃料よりもコストが低いこと。",
+          },
+          {
+            n: "02",
+            title: "インフラの整備",
+            text: "製造・貯蔵・輸送・供給インフラが広く整っていること。",
+          },
+          {
+            n: "03",
+            title: "大規模な供給",
+            text: "産業や都市が必要とする量を安定して入手できること。",
+          },
+        ],
+      },
     },
     market: {
       eyebrow: "市場動向",
@@ -595,46 +803,6 @@ const CONTENT = {
       ],
       sourceNote:
         "消費割合出典：Hydrogen Europe。各国目標は2020〜2023年の政府発表に基づく。",
-    },
-    colours: {
-      eyebrow: "グリーン水素の重要性",
-      title: "水素にはさまざまな種類がある。世界が求めるのはグリーン水素。",
-      desc: "水と再生可能エネルギー電力からつくられる水素だけが、真にクリーンなエネルギーキャリアとなります。私たちの技術の焦点は、そのコスト競争力を高めることです。",
-      emissionsLabel: "相対的なCO₂排出量",
-      items: [
-        {
-          name: "グリーン水素",
-          source: "水 ＋ 再生可能エネルギー",
-          co2: 3,
-          note: "CO₂排出ゼロ／ほぼゼロ。拡大期にあり、コスト低減が鍵。",
-          tone: "bg-leaf",
-          highlight: true,
-        },
-        {
-          name: "ブルー水素",
-          source: "天然ガス ＋ CO₂回収・貯留",
-          co2: 40,
-          note: "中〜低排出。移行期の選択肢。",
-          tone: "bg-sky-600",
-          highlight: false,
-        },
-        {
-          name: "グレー水素",
-          source: "天然ガス（水蒸気改質）",
-          co2: 75,
-          note: "水素1kgあたり約12kgのCO₂を排出。現在最も安価で広く利用。",
-          tone: "bg-zinc-500",
-          highlight: false,
-        },
-        {
-          name: "ブラウン水素",
-          source: "石炭ガス化",
-          co2: 100,
-          note: "極めて高いCO₂排出量。安価だが環境負荷が大きい。",
-          tone: "bg-amber-800",
-          highlight: false,
-        },
-      ],
     },
     technology: {
       eyebrow: "当社の技術",
@@ -842,6 +1010,7 @@ const CONTENT = {
       desc: "持続可能なグローバルエネルギーの未来に向けて、日本発のグリーン水素技術を世界中の政府・産業界へ。",
       links: [
         ["会社概要", "#about"],
+        ["水素レインボー", "#rainbow"],
         ["市場動向", "#demand"],
         ["技術", "#technology"],
         ["実証実績", "#proof"],
@@ -850,27 +1019,10 @@ const CONTENT = {
         ["リーダーシップ", "#leadership"],
         ["お問い合わせ", "#contact"],
       ],
-      disclaimer: `© ${company.legalName}. All rights reserved. 本ウェブサイトは一般的な情報提供を目的としたものであり、有価証券の売買の勧誘や投資助言ではありません。市場データおよび各国政府の目標は公表情報および業界資料に基づいており、予告なく変更される場合があります。第三者のプロジェクト・製品・名称は水素産業全体の事例として言及したものであり、各権利者に帰属します。`,
+      disclaimer: `© ${BRAND.name}. All rights reserved. 本ウェブサイトは一般的な情報提供を目的としたものであり、有価証券の売買の勧誘や投資助言ではありません。市場データおよび各国政府の目標は公表情報および業界資料に基づいており、予告なく変更される場合があります。第三者のプロジェクト・製品・名称は水素産業全体の事例として言及したものであり、各権利者に帰属します。`,
     },
   },
 };
-
-/* -------------------------------------------------------------------------- */
-/*  Helpers                                                                   */
-/* -------------------------------------------------------------------------- */
-
-const logWidth = (v: number) => Math.round(((Math.log10(v) + 1) / 3) * 100);
-
-const credentials = [
-  "Panasonic",
-  "Cisco Systems",
-  "Microsoft",
-  "Citrix",
-  "Dell",
-  "Rakuten",
-  "DXC",
-  "Cognizant",
-];
 
 /* -------------------------------------------------------------------------- */
 /*  Page                                                                      */
@@ -882,696 +1034,40 @@ export default function Home() {
 
   return (
     <>
+      <style dangerouslySetInnerHTML={{ __html: HX_CSS }} />
+
       <Navbar />
-      <main id="top">
-        {/* ------------------------------ HERO ------------------------------ */}
-        <HeroSection />
+      <div id="page-shell">
+        <main id="top">
+          {/* ------------------------------ HERO ------------------------------ */}
+          <StoryHero />
+          <StatBand lang={lang} />
 
-        {/* ------------------------------ ABOUT ----------------------------- */}
-        <section id="about" className="bg-white py-24 sm:py-32">
-          <div className="mx-auto max-w-7xl px-5 sm:px-8">
-            <div className="grid gap-14 lg:grid-cols-12">
-              <div className="lg:col-span-5">
-                <SectionHeader
-                  index="01"
-                  eyebrow={t.about.eyebrow}
-                  title={t.about.title}
-                >
-                  {t.about.desc}
-                </SectionHeader>
-              </div>
-              <Reveal className="lg:col-span-7" delay={100}>
-                <dl className="border-t border-ink">
-                  {t.about.profile.map(([k, v]) => (
-                    <div
-                      key={k}
-                      className="grid gap-1 border-b border-line py-5 sm:grid-cols-3 sm:gap-6"
-                    >
-                      <dt className="text-sm font-medium text-ink/50">{k}</dt>
-                      <dd className="text-[15px] leading-7 text-ink sm:col-span-2">
-                        {v}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </Reveal>
-            </div>
-
-            <div className="mt-20 grid gap-px border border-line bg-line md:grid-cols-3">
-              {t.about.structure.map((s, i) => (
-                <Reveal key={s.tag} delay={i * 90}>
-                  <div className="h-full bg-white p-8">
-                    <p className="text-[11px] uppercase tracking-[0.2em] text-teal">
-                      {s.tag}
-                    </p>
-                    <h3 className="mt-3 text-xl font-medium text-ink">
-                      {s.title}
-                    </h3>
-                    <p className="mt-1 text-sm text-ink/50">{s.role}</p>
-                    <ul className="mt-6 space-y-3 border-t border-line pt-6 text-sm leading-6 text-ink/70">
-                      {s.items.map((it) => (
-                        <li key={it} className="flex gap-3">
-                          <span className="mt-2.5 h-px w-3 shrink-0 bg-teal" />
-                          {it}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </Reveal>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ----------------------------- DEMAND ----------------------------- */}
-        <section id="demand" className="bg-mist py-24 sm:py-32">
-          <div className="mx-auto max-w-7xl px-5 sm:px-8">
-            <SectionHeader
-              index="02"
-              eyebrow={t.market.eyebrow}
-              title={t.market.title}
-            >
-              {t.market.desc}
-            </SectionHeader>
-
-            <div className="mt-16 grid gap-12 lg:grid-cols-12">
-              <Reveal className="lg:col-span-5">
-                <div className="h-full border border-line bg-white p-8 sm:p-10">
-                  <h3 className="text-base font-medium text-ink">
-                    {t.market.consumptionTitle}
-                  </h3>
-                  <p className="mt-1 text-sm text-ink/50">
-                    {t.market.consumptionSub}
-                  </p>
-                  <ul className="mt-8 space-y-6">
-                    {t.market.consumption.map((c, i) => (
-                      <li key={c.label}>
-                        <div className="mb-2 flex items-baseline justify-between text-sm">
-                          <span className="text-ink">{c.label}</span>
-                          <span className="font-mono text-ink/60">
-                            {c.value}%
-                          </span>
-                        </div>
-                        <div className="h-2 bg-ink/5">
-                          <div
-                            className={`bar-fill h-full ${c.color}`}
-                            style={
-                              {
-                                "--w": `${c.value}%`,
-                                "--reveal-delay": `${i * 120}ms`,
-                              } as CSSProperties
-                            }
-                          />
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-8 border-l-2 border-teal bg-mist p-4 text-sm leading-6 text-ink/70">
-                    {t.market.consumptionNote}
-                  </p>
-                </div>
-              </Reveal>
-
-              <Reveal className="lg:col-span-7" delay={100}>
-                <div className="overflow-hidden border border-line bg-white">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-ink text-xs uppercase tracking-wider text-white/70">
-                      <tr>
-                        <th className="px-5 py-3.5 font-medium">
-                          {t.market.tableHeaders[0]}
-                        </th>
-                        <th className="px-5 py-3.5 font-medium">
-                          {t.market.tableHeaders[1]}
-                        </th>
-                        <th className="hidden px-5 py-3.5 font-medium sm:table-cell">
-                          {t.market.tableHeaders[2]}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line">
-                      {t.market.targets.map(([c, f, d]) => (
-                        <tr
-                          key={c}
-                          className="align-top transition-colors hover:bg-mist/60"
-                        >
-                          <td className="px-5 py-4 font-medium text-ink">
-                            <div>{c}</div>
-                            <p className="mt-1 text-xs font-normal leading-5 text-ink/60 sm:hidden">
-                              {d}
-                            </p>
-                          </td>
-                          <td className="whitespace-nowrap px-5 py-4 font-medium tabular-nums text-teal">
-                            {f}
-                          </td>
-                          <td className="hidden px-5 py-4 leading-6 text-ink/60 sm:table-cell">
-                            {d}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Reveal>
-            </div>
-            <p className="mt-5 text-xs text-ink/45">{t.market.sourceNote}</p>
-
-            {/* Colours */}
-            <div className="mt-24">
+          {/* ---------------------------- RAINBOW ----------------------------- */}
+          <HydrogenRainbow
+            t={t.rainbow}
+            lang={lang}
+            header={
               <SectionHeader
-                index="03"
-                eyebrow={t.colours.eyebrow}
-                title={t.colours.title}
+                index="01"
+                eyebrow={t.rainbow.eyebrow}
+                title={t.rainbow.title}
               >
-                {t.colours.desc}
+                {t.rainbow.desc}
               </SectionHeader>
-              <div className="mt-12 grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-                {t.colours.items.map((c, i) => (
-                  <Reveal key={c.name} delay={i * 80}>
-                    <div
-                      className={`h-full p-7 ${c.highlight ? "bg-ink text-white" : "bg-white text-ink"}`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className={`h-2.5 w-2.5 rounded-full ${c.tone}`}
-                        />
-                        <h3 className="font-medium">{c.name}</h3>
-                      </div>
-                      <p
-                        className={`mt-1 text-sm ${c.highlight ? "text-white/55" : "text-ink/50"}`}
-                      >
-                        {c.source}
-                      </p>
-                      <div className="mt-7">
-                        <div
-                          className={`mb-1.5 text-[11px] uppercase tracking-wider ${c.highlight ? "text-white/45" : "text-ink/40"}`}
-                        >
-                          {t.colours.emissionsLabel}
-                        </div>
-                        <div
-                          className={`h-1.5 ${c.highlight ? "bg-white/10" : "bg-ink/5"}`}
-                        >
-                          <div
-                            className={`bar-fill h-full ${c.tone}`}
-                            style={
-                              {
-                                "--w": `${c.co2}%`,
-                                "--reveal-delay": `${i * 120}ms`,
-                              } as CSSProperties
-                            }
-                          />
-                        </div>
-                      </div>
-                      <p
-                        className={`mt-5 text-sm leading-6 ${c.highlight ? "text-white/75" : "text-ink/60"}`}
-                      >
-                        {c.note}
-                      </p>
-                    </div>
-                  </Reveal>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
+            }
+          />
 
-        {/* --------------------------- TECHNOLOGY --------------------------- */}
-        <section
-          id="technology"
-          className="bg-clean-glow bg-ink py-24 sm:py-32"
-        >
-          <div className="mx-auto max-w-7xl px-5 sm:px-8">
-            <SectionHeader
-              dark
-              index="04"
-              eyebrow={t.technology.eyebrow}
-              title={t.technology.title}
-            >
-              {t.technology.desc}
-            </SectionHeader>
+          {/* --------------------------- END-TO-END --------------------------- */}
+          <HydrogenEndToEnd t={t.rainbow.endToEnd} />
 
-            <div className="mt-16 grid items-stretch gap-px bg-white/10 lg:grid-cols-2">
-              <Reveal>
-                <Photo
-                  src="/images/metal-hydride-system.jpg"
-                  alt={t.technology.photoAlt}
-                  className="h-full min-h-72 w-full"
-                />
-              </Reveal>
-              <Reveal delay={100}>
-                <div className="h-full bg-ink p-8 sm:p-10">
-                  <h3 className="text-base font-medium text-white">
-                    {t.technology.volumeTitle}
-                  </h3>
-                  <p className="mt-1 text-sm text-white/45">
-                    {t.technology.volumeSub}
-                  </p>
-                  <ul className="mt-8 space-y-6">
-                    {t.technology.volumes.map((v, i) => (
-                      <li key={v.label}>
-                        <div className="mb-2 flex items-baseline justify-between text-sm">
-                          <span
-                            className={
-                              v.best ? "font-medium text-leaf" : "text-white/70"
-                            }
-                          >
-                            {v.label}
-                          </span>
-                          <span className="font-mono text-white/75">
-                            {v.value} m³
-                          </span>
-                        </div>
-                        <div className="h-2 bg-white/10">
-                          <div
-                            className={`bar-fill h-full ${v.best ? "bg-leaf" : "bg-white/35"}`}
-                            style={
-                              {
-                                "--w": `${logWidth(v.value)}%`,
-                                "--reveal-delay": `${i * 130}ms`,
-                              } as CSSProperties
-                            }
-                          />
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </Reveal>
-            </div>
+          {/* ------------------------------ CONTACT --------------------------- */}
+          <ContactSection />
+        </main>
 
-            <div className="mt-px grid gap-px bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
-              {t.technology.benefits.map((b, i) => (
-                <Reveal key={b.title} delay={i * 80}>
-                  <div className="h-full bg-ink p-7">
-                    <div className="mb-5 text-leaf">
-                      <Icon name={b.icon} />
-                    </div>
-                    <h3 className="font-medium text-white">{b.title}</h3>
-                    <p className="mt-2 text-sm leading-6 text-white/55">
-                      {b.text}
-                    </p>
-                  </div>
-                </Reveal>
-              ))}
-            </div>
-
-            <Reveal>
-              <div className="mt-16 overflow-x-auto border border-white/10">
-                <table className="w-full min-w-[720px] text-left text-sm">
-                  <thead className="bg-white/[0.05] text-xs uppercase tracking-wider text-white/45">
-                    <tr>
-                      <th className="px-6 py-4 font-medium">
-                        {t.technology.compHeaders[0]}
-                      </th>
-                      <th className="px-6 py-4 font-medium">
-                        {t.technology.compHeaders[1]}
-                      </th>
-                      <th className="px-6 py-4 font-medium">
-                        {t.technology.compHeaders[2]}
-                      </th>
-                      <th className="px-6 py-4 font-medium">
-                        {t.technology.compHeaders[3]}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/10">
-                    {t.technology.comparison.map((r) => (
-                      <tr key={r.medium} className={r.best ? "bg-leaf/10" : ""}>
-                        <td
-                          className={`px-6 py-5 font-medium ${r.best ? "text-leaf" : "text-white"}`}
-                        >
-                          {r.medium}
-                        </td>
-                        <td className="px-6 py-5 text-white/75">
-                          {r.volumetric}
-                        </td>
-                        <td className="px-6 py-5 text-white/65">
-                          {r.pressure}
-                        </td>
-                        <td className="px-6 py-5 text-white/65">{r.risk}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Reveal>
-
-            <Reveal delay={80}>
-              <div className="mt-10 border border-white/10 border-l-2 border-l-leaf bg-white/[0.03] p-7 sm:p-9">
-                <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-leaf">
-                  {t.technology.rd.eyebrow}
-                </p>
-                <h3 className="mt-2.5 text-lg font-medium text-white sm:text-xl">
-                  {t.technology.rd.title}
-                </h3>
-                <p className="mt-3 max-w-4xl text-sm leading-7 text-white/65 sm:text-[15px]">
-                  {t.technology.rd.text}
-                </p>
-              </div>
-            </Reveal>
-
-            <div className="mt-24">
-              <SectionHeader
-                dark
-                index="05"
-                eyebrow={t.technology.howEyebrow}
-                title={t.technology.howTitle}
-              >
-                {t.technology.howDesc}
-              </SectionHeader>
-              <HydrideProcess />
-            </div>
-          </div>
-        </section>
-
-        {/* ------------------------------ PROOF ----------------------------- */}
-        <section id="proof" className="bg-white py-24 sm:py-32">
-          <div className="mx-auto max-w-7xl px-5 sm:px-8">
-            <SectionHeader
-              index="06"
-              eyebrow={t.proof.eyebrow}
-              title={t.proof.title}
-            >
-              {t.proof.desc}
-            </SectionHeader>
-
-            <div className="mt-16 grid gap-px border border-line bg-line lg:grid-cols-5">
-              <Reveal className="lg:col-span-3">
-                <Photo
-                  src="/images/adelaide-hydrogen-park.jpg"
-                  alt={t.proof.photoAlt}
-                  className="aspect-video h-full w-full"
-                  sizes="(min-width: 1024px) 60vw, 100vw"
-                />
-              </Reveal>
-              <Reveal delay={100} className="lg:col-span-2">
-                <dl className="h-full bg-white p-8 sm:p-10">
-                  {t.proof.stats.map(([k, v]) => (
-                    <div
-                      key={k}
-                      className="border-b border-line py-5 first:pt-0 last:border-0 last:pb-0"
-                    >
-                      <dt className="text-2xl font-medium tracking-tight text-teal">
-                        {k}
-                      </dt>
-                      <dd className="mt-1 text-sm leading-6 text-ink/60">
-                        {v}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </Reveal>
-            </div>
-
-            <Reveal>
-              <div className="mt-px bg-navy p-8 sm:p-12">
-                <p className="mb-8 text-center text-xs font-medium uppercase tracking-[0.22em] text-leaf">
-                  {t.proof.chainLabel}
-                </p>
-                <div className="grid items-center gap-6 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
-                  {t.proof.chain.map((x, i, arr) => (
-                    <div key={x.t} className="contents">
-                      <div className="border border-white/15 p-6 text-center">
-                        <div className="text-lg font-medium text-white">
-                          {x.t}
-                        </div>
-                        <div className="mt-1 text-sm text-leaf">{x.s}</div>
-                        <p className="mt-3 text-sm leading-6 text-white/55">
-                          {x.d}
-                        </p>
-                      </div>
-                      {i < arr.length - 1 && (
-                        <svg
-                          viewBox="0 0 80 24"
-                          className="mx-auto h-6 w-16 rotate-90 text-leaf md:rotate-0"
-                          fill="none"
-                          aria-hidden
-                        >
-                          <path
-                            d="M2 12h68"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                            className="flow-line"
-                          />
-                          <path
-                            d="M64 5l12 7-12 7"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Reveal>
-          </div>
-        </section>
-
-        {/* ---------------------------- APPLICATIONS ------------------------ */}
-        <section id="applications" className="bg-mist py-24 sm:py-32">
-          <div className="mx-auto max-w-7xl px-5 sm:px-8">
-            <SectionHeader
-              index="07"
-              eyebrow={t.applications.eyebrow}
-              title={t.applications.title}
-            >
-              {t.applications.desc}
-            </SectionHeader>
-
-            <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {t.applications.gallery.map((g, i) => (
-                <Reveal key={g.src} delay={(i % 4) * 70} className={g.span}>
-                  <figure className="group relative h-full min-h-64 overflow-hidden">
-                    <Image
-                      src={g.src}
-                      alt={g.title}
-                      fill
-                      sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-                      className="object-cover transition duration-700 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/10 to-transparent" />
-                    <figcaption className="absolute inset-x-0 bottom-0 p-5">
-                      <div className="font-medium text-white">{g.title}</div>
-                      <p className="mt-1 text-sm text-white/70">{g.text}</p>
-                    </figcaption>
-                  </figure>
-                </Reveal>
-              ))}
-            </div>
-
-            <div className="mt-24">
-              <SmartEnergyDiagram />
-            </div>
-          </div>
-        </section>
-
-        {/* --------------------------- GLOBAL PROJECTS --------------------- */}
-        <section id="projects" className="bg-white py-24 sm:py-32">
-          <div className="mx-auto max-w-7xl px-5 sm:px-8">
-            <div className="grid items-center gap-14 lg:grid-cols-2">
-              <div>
-                <SectionHeader
-                  index="09"
-                  eyebrow={t.projects.eyebrow}
-                  title={t.projects.title}
-                >
-                  {t.projects.desc}
-                </SectionHeader>
-                <Reveal delay={120}>
-                  <div className="mt-8 flex flex-wrap gap-2">
-                    {t.projects.capabilities.map((c) => (
-                      <span
-                        key={c}
-                        className="border border-line bg-mist px-4 py-2 text-sm text-ink/75"
-                      >
-                        {c}
-                      </span>
-                    ))}
-                  </div>
-                </Reveal>
-              </div>
-              <Reveal delay={100}>
-                <div className="border border-line bg-white p-4">
-                  <Photo
-                    src="/images/japan-australia-loop.jpg"
-                    alt={t.projects.photoAlt}
-                    className="aspect-[7/5] bg-white [&_img]:object-contain"
-                  />
-                </div>
-              </Reveal>
-            </div>
-
-            <div className="mt-20 max-w-3xl">
-              <p className="text-xs font-medium uppercase tracking-[0.22em] text-teal">
-                {t.projects.featuredEyebrow}
-              </p>
-              <h3 className="mt-3 text-2xl font-medium tracking-tight text-ink">
-                {t.projects.featuredTitle}
-              </h3>
-              <p className="mt-3 text-[15px] leading-7 text-ink/60">
-                {t.projects.featuredDesc}
-              </p>
-            </div>
-            <div className="mt-8 grid gap-px border border-line bg-line md:grid-cols-3">
-              {t.projects.pillars.map((p, i) => (
-                <Reveal key={p.n} delay={i * 90}>
-                  <div className="h-full bg-white p-8">
-                    <span className="font-mono text-sm text-teal">{p.n}</span>
-                    <h3 className="mt-4 text-xl font-medium text-ink">
-                      {p.title}
-                    </h3>
-                    <p className="mt-3 text-[15px] leading-7 text-ink/60">
-                      {p.text}
-                    </p>
-                  </div>
-                </Reveal>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ---------------------------- LEADERSHIP -------------------------- */}
-        <section id="leadership" className="bg-mist py-24 sm:py-32">
-          <div className="mx-auto max-w-7xl px-5 sm:px-8">
-            <div className="grid gap-12 lg:grid-cols-5">
-              <div className="lg:col-span-2">
-                <SectionHeader
-                  index="10"
-                  eyebrow={t.leadership.eyebrow}
-                  title={t.leadership.title}
-                >
-                  {t.leadership.desc}
-                </SectionHeader>
-              </div>
-              <Reveal className="lg:col-span-3" delay={100}>
-                <div className="border border-line bg-white p-8 sm:p-10">
-                  <div className="flex items-center gap-5 border-b border-line pb-8">
-                    <div className="grid h-20 w-20 shrink-0 place-items-center bg-ink text-2xl font-medium text-white">
-                      MI
-                    </div>
-                    <div>
-                      <h3 className="text-2xl font-medium tracking-tight text-ink">
-                        Mohamado Isumatorra
-                      </h3>
-                      <p className="text-ink/50">{t.leadership.role}</p>
-                    </div>
-                  </div>
-                  <div className="mt-8 grid gap-8 sm:grid-cols-2">
-                    <div>
-                      <h4 className="text-xs font-medium uppercase tracking-widest text-teal">
-                        {t.leadership.leaderAt}
-                      </h4>
-                      <ul className="mt-3 flex flex-wrap gap-2">
-                        {credentials.map((c) => (
-                          <li
-                            key={c}
-                            className="border border-line px-3 py-1 text-sm text-ink/75"
-                          >
-                            {c}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div className="space-y-6">
-                      <div>
-                        <h4 className="text-xs font-medium uppercase tracking-widest text-teal">
-                          {t.leadership.entrepreneur}
-                        </h4>
-                        <p className="mt-2 text-sm leading-6 text-ink/70">
-                          {t.leadership.entrepreneurDesc}
-                        </p>
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-medium uppercase tracking-widest text-teal">
-                          {t.leadership.education}
-                        </h4>
-                        <p className="mt-2 text-sm leading-6 text-ink/70">
-                          {t.leadership.edu1}
-                          <br />
-                          {t.leadership.edu2}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </Reveal>
-            </div>
-          </div>
-        </section>
-
-        {/* ------------------------------ CONTACT --------------------------- */}
-        <section id="contact" className="bg-white py-24 sm:py-32">
-          <div className="mx-auto grid max-w-7xl gap-14 px-5 sm:px-8 lg:grid-cols-5">
-            <div className="lg:col-span-2">
-              <SectionHeader
-                index="11"
-                eyebrow={t.contact.eyebrow}
-                title={t.contact.title}
-              >
-                {t.contact.desc}
-              </SectionHeader>
-              <Reveal delay={120}>
-                <div className="mt-10 border-t border-ink pt-8">
-                  {[company.hq].map((o) => (
-                    <div key={o.label}>
-                      <p className="text-[11px] uppercase tracking-[0.2em] text-teal">
-                        {o.labelJa}
-                      </p>
-                      <p className="mt-1 font-medium text-ink">
-                        {lang === "ja" ? o.labelJa : o.label}
-                      </p>
-                      <p className="mt-2 text-sm leading-6 text-ink/60">
-                        {o.city}
-                        <br />
-                        {o.address}
-                        <br />
-                        {o.phone}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </Reveal>
-            </div>
-            <Reveal className="lg:col-span-3" delay={100}>
-              <InvestorForm />
-            </Reveal>
-          </div>
-        </section>
-      </main>
-
-      {/* ------------------------------ FOOTER ------------------------------ */}
-      <footer className="bg-ink py-14 text-white/55">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <div className="flex flex-col justify-between gap-10 md:flex-row">
-            <div>
-              <div className="flex items-center gap-3 text-white">
-                <Logo size={36} className="text-white" />
-                <span className="font-semibold">
-                  {lang === "ja" ? company.legalNameJa : company.name}
-                </span>
-                <span className="text-xs tracking-[0.2em] text-white/45">
-                  {lang === "ja" ? company.name : company.legalNameJa}
-                </span>
-              </div>
-              <p className="mt-4 max-w-md text-sm leading-6">{t.footer.desc}</p>
-            </div>
-            <ul className="grid grid-cols-2 gap-x-14 gap-y-2.5 text-sm">
-              {t.footer.links.map(([l, h]) => (
-                <li key={h}>
-                  <a href={h} className="transition hover:text-white">
-                    {l}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <p className="mt-12 border-t border-white/10 pt-6 text-xs leading-5 text-white/40">
-            {t.footer.disclaimer}
-          </p>
-        </div>
-      </footer>
+        {/* ------------------------------ FOOTER ------------------------------ */}
+        <SiteFooter />
+      </div>
     </>
   );
 }

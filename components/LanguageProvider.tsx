@@ -11,8 +11,8 @@ import {
 export type Lang = "en" | "ja";
 
 const PAGE_TITLES: Record<Lang, string> = {
-  en: "Japanese Green Hydrogen Technology | Hydrogen Energy Solutions",
-  ja: "日本発のグリーン水素技術 | 水素エネルギーソリューション",
+  en: "ENOHY (Energy of Hydrogen) | Japanese Green Hydrogen Technology",
+  ja: "ENOHY（エノヒー）| 日本発のグリーン水素技術",
 };
 
 type LanguageContextValue = {

@@ -3,9 +3,10 @@
  * Replace every placeholder in [square brackets] with real information.
  */
 export const company = {
-  name: "Company Name",
-  legalName: "Company Name Co., Ltd.",
-  legalNameJa: "株式会社〇〇",
+  name: "ENOHY",
+  tagline: { en: "Energy of Hydrogen", ja: "水素のエネルギー" },
+  legalName: "[Legal company name, e.g. ENOHY Co., Ltd.]",
+  legalNameJa: "[正式社名 例：株式会社〇〇]",
   email: "contact@your-domain.com",
   established: "[Year established]",
   hq: {

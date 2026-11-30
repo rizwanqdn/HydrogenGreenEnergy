@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #0b1f33;
+  --background: #eef9f3;
+  --foreground: #0a2a3a;
 }
 @theme inline {
   --color-background: var(--background);
@@ -10,13 +10,15 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 
-  /* Precision Clean-Tech palette: deep navy, crisp emerald/teal, cool mint-white */
-  --color-ink: #0b1f33;
-  --color-navy: #102e46;
-  --color-teal: #0b6e5b;
-  --color-leaf: #10b981;
-  --color-mist: #f1f7f5;
-  --color-line: #dce8e3;
+  /* Sky blue + hydrogen green palette */
+  --color-ink: #0a2a3a;
+  --color-navy: #0b4a6e;
+  --color-teal: #0284c7;
+  --color-sky: #38bdf8;
+  --color-leaf: #34d399;
+  --color-green: #16a34a;
+  --color-mist: #e2f4ea;
+  --color-line: #cbe6d7;
   --color-sun: #c8102e;
 }
 
@@ -26,7 +28,18 @@ html {
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
+  background-image:
+    radial-gradient(
+      56rem 28rem at 85% 0%,
+      rgba(52, 211, 153, 0.12),
+      transparent 65%
+    ),
+    radial-gradient(
+      48rem 26rem at 10% 35%,
+      rgba(56, 189, 248, 0.08),
+      transparent 65%
+    );
   color: var(--foreground);
   font-family:
     var(--font-geist-sans), "Hiragino Sans", "Hiragino Kaku Gothic ProN",
@@ -36,7 +49,7 @@ body {
 }
 
 ::selection {
-  background: #0e6b5c;
+  background: #059669;
   color: #fff;
 }
 
@@ -46,6 +59,13 @@ body {
     linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
   background-size: 32px 32px;
+}
+
+/* Sky -> green gradient text (use with bg-gradient-to-r from-* to-*) ---- */
+.text-gradient {
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 /* Subtle scroll reveal ------------------------------------------------- */
@@ -71,6 +91,46 @@ body {
 .is-visible .bar-fill,
 .bar-fill.is-visible {
   width: var(--w);
+}
+
+/* Hero slideshow ------------------------------------------------------- */
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.hero-in {
+  animation: hero-in 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes hero-zoom {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+.hero-zoom {
+  animation: hero-zoom 9s ease-out both;
+}
+
+@keyframes hero-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.hero-progress {
+  transform-origin: left;
+  animation: hero-progress var(--hero-duration, 6500ms) linear both;
 }
 
 /* Process & Flow Animations -------------------------------------------- */
@@ -193,16 +253,20 @@ body {
   .container-glide,
   .heat-rise,
   .logo .logo-ring,
-  .logo .logo-orbit {
+  .logo .logo-orbit,
+  .hero-in,
+  .hero-zoom,
+  .hero-progress {
     animation: none;
   }
 }
-/* Subtle emerald energy auras ------------------------------------------ */
+
+/* Sky + green energy auras --------------------------------------------- */
 .bg-hero-glow {
   background-image: radial-gradient(
     circle at 82% 24%,
-    rgba(16, 185, 129, 0.1) 0%,
-    rgba(11, 110, 91, 0.04) 36%,
+    rgba(56, 189, 248, 0.14) 0%,
+    rgba(52, 211, 153, 0.06) 36%,
     transparent 68%
   );
 }
@@ -211,12 +275,12 @@ body {
   background-image:
     radial-gradient(
       circle at 18% 12%,
-      rgba(16, 185, 129, 0.14) 0%,
+      rgba(52, 211, 153, 0.16) 0%,
       transparent 48%
     ),
     radial-gradient(
       circle at 85% 78%,
-      rgba(11, 110, 91, 0.16) 0%,
+      rgba(56, 189, 248, 0.12) 0%,
       transparent 52%
     );
 }
