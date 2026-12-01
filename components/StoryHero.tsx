@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useLanguage } from "@/components/LanguageProvider";
+import Logo from "@/components/Logo";
+import BrandName from "@/components/BrandName";
 import { BRAND } from "@/lib/brand";
 import { display } from "@/lib/fonts";
 
@@ -111,6 +113,13 @@ const HEIGHT_VH = 1000;
 const BOUNDS = [0, 0.28, 0.52, 0.76, 1];
 const EXPAND_END = 0.14;
 const OPENING_BLUR_PX = 18;
+
+/** Intro: the leaf flies in from the upper left and settles above the title. */
+const LEAF_CSS = `
+@keyframes hx-leaf-in{0%{opacity:0;transform:translate3d(-60vw,-22vh,0) rotate(-35deg)}35%{opacity:1}100%{opacity:1;transform:none}}
+.hx-leaf-in{animation:hx-leaf-in 1300ms cubic-bezier(.16,1,.3,1) both}
+@media (prefers-reduced-motion:reduce){.hx-leaf-in{animation:none}}
+`;
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -545,45 +554,21 @@ export default function StoryHero() {
           className="pointer-events-none flex flex-col items-center justify-center gap-2 px-4 text-center [text-shadow:0_2px_24px_rgba(0,0,0,0.45)]"
           style={{ ...fill, zIndex: 30 }}
         >
-          <svg
-            viewBox="0 0 64 64"
+          <style>{LEAF_CSS}</style>
+          {/* Brand leaf (energy bolt inside) above the title; wind streaks follow text colour */}
+          <div
             aria-hidden
-            className="mb-2 h-16 w-16 sm:h-20 sm:w-20 motion-safe:animate-pulse"
-            style={{ filter: "drop-shadow(0 0 14px rgba(74,222,128,.65))" }}
+            className="hx-leaf-in mb-2 h-20 w-20 text-emerald-100 sm:h-24 sm:w-24"
+            style={{ filter: "drop-shadow(0 0 14px rgba(74,222,128,.55))" }}
           >
-            <defs>
-              <linearGradient id="hx-energy" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="#38bdf8" />
-                <stop offset="1" stopColor="#4ade80" />
-              </linearGradient>
-            </defs>
-            {/* leaf with midrib */}
-            <path
-              d="M10 54C10 26 28 8 56 8c0 28-16 46-46 46Z"
-              fill="none"
-              stroke="url(#hx-energy)"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M10 54 38 26"
-              stroke="url(#hx-energy)"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              opacity=".7"
-            />
-            {/* energy bolt */}
-            <path
-              d="M36 17 24 35h9l-3 13 14-20h-9l3-11Z"
-              fill="url(#hx-energy)"
-            />
-          </svg>
+            <Logo size={96} className="h-full w-full" />
+          </div>
           <h1
             ref={brandRef}
             className={`${display.className} text-6xl font-bold tracking-[0.14em] text-emerald-100 sm:text-7xl lg:text-8xl`}
             style={{ willChange: "transform" }}
           >
-            {t.brand}
+            <BrandName name={t.brand} intro />
           </h1>
           <p
             ref={tagRef}

@@ -7,10 +7,10 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as RKeyboardEvent,
   type ReactNode,
 } from "react";
-import Reveal from "@/components/Reveal";
 
 type RainbowItem = {
   name: string;
@@ -411,6 +411,8 @@ function Node({
   children,
   label,
   strong,
+  delay = 0,
+  glow,
 }: {
   reg: (el: HTMLDivElement | null) => void;
   ring: string;
@@ -419,14 +421,19 @@ function Node({
   children: ReactNode;
   label?: string;
   strong?: boolean;
+  delay?: number;
+  glow?: boolean;
 }) {
   const dim =
     size === "lg" ? "h-20 w-20 sm:h-24 sm:w-24" : "h-14 w-14 sm:h-16 sm:w-16";
   return (
-    <div className="flex flex-col items-center">
+    <div
+      className="rb-node flex flex-col items-center"
+      style={{ "--d": `${delay}ms` } as CSSProperties}
+    >
       <div
         ref={reg}
-        className={`grid place-items-center rounded-full border-2 bg-white shadow-sm ${dim}`}
+        className={`grid place-items-center rounded-full border-2 bg-white shadow-sm ${dim}${glow ? " rb-glow" : ""}`}
         style={{
           borderColor: ring,
           backgroundColor: fill ?? "#fff",
@@ -590,7 +597,9 @@ function Stage({
               <path
                 d={p.d}
                 strokeWidth={2}
-                className={still ? "stroke-ink/25" : "stroke-ink/10"}
+                pathLength={1}
+                className={`rb-draw ${still ? "stroke-ink/25" : "stroke-ink/10"}`}
+                style={{ animationDelay: `${0.3 + p.delay * 0.5}s` }}
               />
               {!still && (
                 <path
@@ -609,6 +618,7 @@ function Stage({
             <Node
               key={x.t}
               reg={reg(`in${i}`)}
+              delay={150 + i * 120}
               ring={x.e ? ENERGY : MATERIAL}
               label={x.t}
             >
@@ -621,6 +631,7 @@ function Stage({
         <div className="relative z-10 flex flex-col items-center">
           <Node
             reg={reg("rx")}
+            delay={600}
             ring={hex}
             size="lg"
             fill={`color-mix(in srgb, ${hex} 16%, white)`}
@@ -635,13 +646,26 @@ function Stage({
 
         {/* output */}
         <div className="relative z-10 flex flex-col items-center gap-5">
-          <Node reg={reg("h2")} ring={H2C} fill={H2C} label={ui.h2} strong>
+          <Node
+            reg={reg("h2")}
+            ring={H2C}
+            fill={H2C}
+            label={ui.h2}
+            strong
+            delay={1050}
+            glow
+          >
             <span className="text-xl font-semibold text-white sm:text-2xl">
               H₂
             </span>
           </Node>
           {hasBy && (
-            <Node reg={reg("by")} ring={by.c} label={flow.by.label}>
+            <Node
+              reg={reg("by")}
+              ring={by.c}
+              label={flow.by.label}
+              delay={1200}
+            >
               <Icon k={by.ic} />
             </Node>
           )}
@@ -668,6 +692,34 @@ function Stage({
 
 const AUTO_MS = 9000;
 
+/* Entrance + selection animations. Everything is gated on [data-seen] (set once
+   the section scrolls into view) and switched off for reduced-motion users.
+   Nodes only scale/fade (never translate) so the beam geometry that is measured
+   from their centres stays correct while they animate. */
+const RB_CSS = `
+@keyframes rb-rise{from{opacity:0;transform:translate3d(0,24px,0) scale(.97)}to{opacity:1;transform:none}}
+@keyframes rb-slide{from{opacity:0;transform:translate3d(var(--x,64px),0,0)}to{opacity:1;transform:none}}
+@keyframes rb-pop{0%{opacity:0;transform:scale(.4)}60%{opacity:1;transform:scale(1.1)}100%{opacity:1;transform:none}}
+@keyframes rb-txt{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:none}}
+@keyframes rb-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes rb-glow{0%,100%{box-shadow:0 0 0 0 rgba(15,118,110,.45)}60%{box-shadow:0 0 0 14px rgba(15,118,110,0)}}
+.rb-in,.rb-node{opacity:0}
+.rb-draw{stroke-dasharray:1;stroke-dashoffset:1}
+[data-seen="true"] .rb-in{animation:.85s cubic-bezier(.16,1,.3,1) var(--d,0ms) both}
+[data-seen="true"] .rb-rise{animation-name:rb-rise}
+[data-seen="true"] .rb-slide{animation-name:rb-slide}
+[data-seen="true"] .rb-node{animation:rb-pop .7s cubic-bezier(.34,1.56,.64,1) var(--d,0ms) both}
+[data-seen="true"] .rb-draw{animation:rb-draw .9s ease-out both}
+.rb-tick{animation:rb-pop .55s cubic-bezier(.34,1.56,.64,1) both}
+.rb-txt{animation:rb-txt .45s cubic-bezier(.16,1,.3,1) both}
+.rb-glow{animation:rb-glow 2.4s ease-out 1.8s infinite}
+@media (prefers-reduced-motion:reduce){
+.rb-in,.rb-node{opacity:1;animation:none!important}
+.rb-draw{stroke-dasharray:none;stroke-dashoffset:0;animation:none!important}
+.rb-tick,.rb-txt,.rb-glow{animation:none}
+}
+`;
+
 export default function HydrogenRainbow({
   t,
   lang,
@@ -685,6 +737,25 @@ export default function HydrogenRainbow({
   const [auto, setAuto] = useState(true);
   const still = useStill();
   const listRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const [seen, setSeen] = useState(false);
+
+  /* start the entrance animations once, when the section scrolls into view */
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.12 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const img =
     headerImage === undefined ? DEFAULT_HEADER_IMAGE[lang] : headerImage;
@@ -754,7 +825,13 @@ export default function HydrogenRainbow({
   );
 
   return (
-    <section id="rainbow" className="hx-mint py-16 sm:py-24 lg:py-32">
+    <section
+      id="rainbow"
+      ref={sectionRef}
+      data-seen={seen}
+      className="hx-mint py-16 sm:py-24 lg:py-32"
+    >
+      <style>{RB_CSS}</style>
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
         {/* Split header: copy on left, challenges illustration on right */}
         {img ? (
@@ -762,8 +839,11 @@ export default function HydrogenRainbow({
             <div className="lg:col-span-7">{header}</div>
 
             <div className="lg:col-span-5">
-              <Reveal>
-                <figure className="overflow-hidden rounded-3xl border border-line bg-white">
+              <div>
+                <figure
+                  className="rb-in rb-slide overflow-hidden rounded-3xl border border-line bg-white"
+                  style={{ "--d": "200ms" } as CSSProperties}
+                >
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-mist sm:aspect-[16/10] lg:aspect-[4/3]">
                     <Image
                       src={img.src}
@@ -779,7 +859,7 @@ export default function HydrogenRainbow({
                     </figcaption>
                   )}
                 </figure>
-              </Reveal>
+              </div>
             </div>
           </div>
         ) : (
@@ -787,8 +867,13 @@ export default function HydrogenRainbow({
         )}
 
         {/* pill tabs */}
-        <Reveal>
-          <p className="mt-10 text-sm text-ink/50 sm:mt-14">{ui.hint}</p>
+        <div>
+          <p
+            className="rb-in rb-rise mt-10 text-sm text-ink/50 sm:mt-14"
+            style={{ "--d": "100ms" } as CSSProperties}
+          >
+            {ui.hint}
+          </p>
           <div
             ref={listRef}
             role="tablist"
@@ -808,7 +893,8 @@ export default function HydrogenRainbow({
                   aria-selected={on}
                   aria-controls="rb-panel"
                   onClick={() => pick(i)}
-                  className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-[background-color,border-color,color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                  style={{ "--d": `${150 + i * 55}ms` } as CSSProperties}
+                  className={`rb-in rb-rise inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-[background-color,border-color,color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
                     on
                       ? "border-ink bg-ink font-medium text-white"
                       : "border-line bg-white/70 text-ink/70 hover:bg-white hover:text-ink"
@@ -824,7 +910,7 @@ export default function HydrogenRainbow({
               );
             })}
           </div>
-        </Reveal>
+        </div>
 
         <div
           id="rb-panel"
@@ -833,7 +919,10 @@ export default function HydrogenRainbow({
           className="mt-5"
         >
           {/* stage card */}
-          <div className="relative overflow-hidden rounded-3xl border border-line bg-white">
+          <div
+            className="rb-in rb-rise relative overflow-hidden rounded-3xl border border-line bg-white"
+            style={{ "--d": "250ms" } as CSSProperties}
+          >
             {auto && !still && (
               <span
                 key={`p-${sel}`}
@@ -847,10 +936,11 @@ export default function HydrogenRainbow({
               <div className="flex min-w-0 items-center gap-3.5">
                 <span
                   aria-hidden
-                  className="h-10 w-10 shrink-0 rounded-full ring-4 ring-black/5"
+                  key={sel}
+                  className="rb-tick h-10 w-10 shrink-0 rounded-full ring-4 ring-black/5"
                   style={{ backgroundColor: c.hex }}
                 />
-                <div className="min-w-0">
+                <div key={sel} className="rb-txt min-w-0">
                   <h3 className="text-balance text-xl font-semibold tracking-tight sm:text-2xl">
                     {c.name}
                   </h3>
@@ -918,7 +1008,10 @@ export default function HydrogenRainbow({
             key={`b-${sel}`}
             className="hx-swap mt-3 grid gap-3 md:grid-cols-3"
           >
-            <div className="rounded-3xl border border-line bg-white p-5 sm:p-7 md:col-span-2">
+            <div
+              className="rb-in rb-slide rounded-3xl border border-line bg-white p-5 sm:p-7 md:col-span-2"
+              style={{ "--x": "-36px", "--d": "60ms" } as CSSProperties}
+            >
               <p className="text-sm text-ink/50">{ui.notice}</p>
               <p className="mt-2 text-pretty text-lg font-medium leading-7 sm:text-xl sm:leading-8">
                 {flow.note}
@@ -928,7 +1021,10 @@ export default function HydrogenRainbow({
               </p>
             </div>
 
-            <div className="rounded-3xl border border-line bg-white p-5 sm:p-7">
+            <div
+              className="rb-in rb-slide rounded-3xl border border-line bg-white p-5 sm:p-7"
+              style={{ "--x": "36px", "--d": "140ms" } as CSSProperties}
+            >
               <p className="text-sm text-ink/50">{t.emissionsLabel}</p>
               <div className="mt-4 flex gap-1.5" aria-hidden>
                 {[0, 1, 2].map((i) => (

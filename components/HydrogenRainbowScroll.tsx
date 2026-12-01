@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { display } from "@/lib/fonts";
 
 /**
@@ -57,6 +63,37 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const vivid = (hex: string) =>
   hex.toLowerCase() === "#78350f" ? "#c2641a" : hex;
 
+/* Motion for every colour change + the green-hydrogen focus. Switched off for
+   reduced-motion users. Bubbles are deterministic so server and client match. */
+const RW_CSS = `
+@keyframes rw-up{from{opacity:0;transform:translate3d(var(--dx,0px),22px,0)}to{opacity:1;transform:none}}
+@keyframes rw-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes rw-ripple{from{opacity:.6;transform:scale(.55)}to{opacity:0;transform:scale(1.35)}}
+@keyframes rw-wash{from{opacity:0}to{opacity:1}}
+@keyframes rw-pulse{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes rw-bubble{0%{transform:translate3d(0,0,0) scale(.6);opacity:0}15%{opacity:.75}100%{transform:translate3d(var(--bx,0px),-110vh,0) scale(1.1);opacity:0}}
+@keyframes rw-badge{0%,100%{box-shadow:0 0 0 0 rgba(74,222,128,.55)}60%{box-shadow:0 0 0 12px rgba(74,222,128,0)}}
+.rw-up{animation:rw-up .7s cubic-bezier(.16,1,.3,1) var(--d,0ms) both}
+.rw-grow{transform-origin:bottom;animation:rw-grow .6s cubic-bezier(.34,1.56,.64,1) both}
+.rw-ripple{animation:rw-ripple 1.2s ease-out both}
+.rw-wash{animation:rw-wash .9s ease-out both}
+.rw-pulse{animation:rw-pulse 1.8s ease-in-out infinite}
+.rw-bubble{animation:rw-bubble var(--bt,9s) linear var(--bd,0s) infinite}
+.rw-badge{animation:rw-badge 2.2s ease-out infinite}
+@media (prefers-reduced-motion:reduce){
+.rw-up,.rw-grow,.rw-wash,.rw-pulse,.rw-badge,[style*="rw-wash"]{animation:none!important}
+.rw-ripple,.rw-bubble{display:none}
+}
+`;
+
+const BUBBLES = Array.from({ length: 16 }, (_, i) => ({
+  left: (i * 37 + 11) % 100,
+  size: 6 + ((i * 5) % 11),
+  t: 8 + (i % 5) * 1.6,
+  d: -(i * 0.9),
+  bx: i % 2 ? 26 : -26,
+}));
+
 const R = 112;
 const C = 2 * Math.PI * R;
 
@@ -81,6 +118,7 @@ export default function HydrogenRainbow({
   const stageRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const unitRef = useRef(0);
+  const dirRef = useRef(1); // 1 = moving forward, -1 = going back
   const [unit, setUnit] = useState(0);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
@@ -137,6 +175,7 @@ export default function HydrogenRainbow({
       if (barRef.current) barRef.current.style.transform = `scaleX(${p})`;
       const u = Math.min(n - 1, Math.floor(p * n));
       if (u !== unitRef.current) {
+        dirRef.current = u > unitRef.current ? 1 : -1;
         unitRef.current = u;
         setUnit(u);
       }
@@ -158,6 +197,7 @@ export default function HydrogenRainbow({
   }, [n]);
 
   const goTo = (i: number) => {
+    dirRef.current = i > unitRef.current ? 1 : -1;
     unitRef.current = i;
     setUnit(i);
     const el = sectionRef.current;
@@ -171,6 +211,12 @@ export default function HydrogenRainbow({
   const item = items[ci];
   const accent = vivid(item.hex);
   const level = LEVELS[ci] ?? (item.highlight ? 0 : 2);
+
+  // The green (highlighted) colour is what the company builds toward
+  const gi = items.findIndex((i) => i.highlight);
+  const isGreen = gi >= 0 && ci === gi;
+  const gAngle = ((-90 + ((gi + 0.5) * 360) / n) * Math.PI) / 180;
+  const focusLabel = lang === "ja" ? "注力分野" : "Our focus";
 
   const hoveredItem = hoveredIdx !== null ? items[hoveredIdx] : null;
   const hoveredAccent = hoveredItem ? vivid(hoveredItem.hex) : "#10b981";
@@ -199,6 +245,7 @@ export default function HydrogenRainbow({
 
   return (
     <section id="rainbow" aria-label={t.title}>
+      <style>{RW_CSS}</style>
       {/* Normal-scrolling split header on a light background */}
       <div className="hx-mint py-16 sm:py-24">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
@@ -245,21 +292,63 @@ export default function HydrogenRainbow({
             height: "100dvh",
           }}
         >
+          {/* colour wash: re-keyed on every change so the new colour floods in */}
+          <div
+            key={`wash-${ci}`}
+            aria-hidden
+            className="rw-wash pointer-events-none absolute inset-0"
+            style={{
+              background: `radial-gradient(46rem 30rem at 72% 50%, ${accent}${isGreen ? "4d" : "26"}, transparent 70%), radial-gradient(30rem 20rem at 8% 92%, ${accent}1f, transparent 70%)`,
+            }}
+          />
+          {/* green only: hydrogen bubbles rising through the stage */}
+          {isGreen && (
+            <div
+              aria-hidden
+              className="rw-wash pointer-events-none absolute inset-0 overflow-hidden"
+            >
+              {BUBBLES.map((b, i) => (
+                <span
+                  key={i}
+                  className="rw-bubble absolute rounded-full border border-leaf/40"
+                  style={
+                    {
+                      left: `${b.left}%`,
+                      bottom: -24,
+                      width: b.size,
+                      height: b.size,
+                      background:
+                        "radial-gradient(circle at 30% 30%, rgba(255,255,255,.75), rgba(74,222,128,.22))",
+                      "--bt": `${b.t}s`,
+                      "--bd": `${b.d}s`,
+                      "--bx": `${b.bx}px`,
+                    } as CSSProperties
+                  }
+                />
+              ))}
+            </div>
+          )}
+
           {/* ------------------------- Colours stage ------------------------- */}
           <div className="absolute inset-0">
             <div className="mx-auto grid h-full max-w-7xl content-center items-center gap-6 px-5 pb-20 pt-24 sm:px-8 lg:grid-cols-2 lg:gap-14">
               <div
                 key={ci}
-                className="hx-swap order-2 lg:order-1"
+                className="order-2 lg:order-1"
+                style={{ "--dx": `${dirRef.current * 40}px` } as CSSProperties}
                 aria-live="polite"
               >
-                <p className="inline-flex items-center gap-3 text-xs font-medium uppercase tracking-[0.22em] text-emerald-300">
+                <p
+                  className="rw-up inline-flex items-center gap-3 text-xs font-medium uppercase tracking-[0.22em] text-emerald-300"
+                  style={{ "--d": "0ms" } as CSSProperties}
+                >
                   <span className="hx-bar h-px w-8" aria-hidden />
                   {t.eyebrow} · {stepWord} {String(ci + 1).padStart(2, "0")}/
                   {String(n).padStart(2, "0")}
                 </p>
                 <h3
-                  className={`${display.className} mt-3 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-5xl`}
+                  className={`rw-up ${display.className} mt-3 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-5xl`}
+                  style={{ "--d": "80ms" } as CSSProperties}
                 >
                   <span
                     className="h-4 w-4 shrink-0 rounded-full sm:h-5 sm:w-5"
@@ -269,10 +358,21 @@ export default function HydrogenRainbow({
                     }}
                     aria-hidden
                   />
-                  {item.name}
+                  <span
+                    className={
+                      isGreen
+                        ? "bg-gradient-to-r from-sky to-leaf bg-clip-text text-transparent"
+                        : undefined
+                    }
+                  >
+                    {item.name}
+                  </span>
                 </h3>
 
-                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div
+                  className="rw-up mt-4 flex flex-wrap items-center gap-x-4 gap-y-2"
+                  style={{ "--d": "160ms" } as CSSProperties}
+                >
                   <span
                     className="rounded-full border px-3.5 py-1 text-xs font-medium sm:text-sm"
                     style={{
@@ -287,9 +387,10 @@ export default function HydrogenRainbow({
                     {[1, 2, 3, 4, 5].map((b) => (
                       <span
                         key={b}
-                        className="w-2 rounded-sm transition-colors duration-500"
+                        className="rw-grow w-2 rounded-sm transition-colors duration-500"
                         style={{
                           height: 6 + b * 4,
+                          animationDelay: `${260 + b * 60}ms`,
                           background:
                             b <= level ? accent : "rgba(255,255,255,.14)",
                         }}
@@ -298,11 +399,17 @@ export default function HydrogenRainbow({
                   </span>
                 </div>
 
-                <p className="mt-5 max-w-xl text-pretty text-[15px] leading-7 text-white/75 sm:text-lg sm:leading-8">
+                <p
+                  className="rw-up mt-5 max-w-xl text-pretty text-[15px] leading-7 text-white/75 sm:text-lg sm:leading-8"
+                  style={{ "--d": "240ms" } as CSSProperties}
+                >
                   {item.text}
                 </p>
                 {item.highlight && (
-                  <p className="mt-4 inline-flex rounded-full bg-gradient-to-r from-sky to-leaf px-4 py-1.5 text-xs font-semibold text-[#04201a] sm:text-sm">
+                  <p
+                    className="rw-up rw-badge mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-sky to-leaf px-5 py-2 text-sm font-semibold text-[#04201a] sm:text-base"
+                    style={{ "--d": "340ms" } as CSSProperties}
+                  >
                     {lang === "ja"
                       ? "私たちが目指す水素"
                       : "The one we build toward"}
@@ -330,11 +437,30 @@ export default function HydrogenRainbow({
                     className="pointer-events-none origin-center animate-spin motion-reduce:animate-none"
                     style={{ animationDuration: "50s" }}
                   />
+                  {gi >= 0 && (
+                    <g className="pointer-events-none" aria-hidden>
+                      <circle
+                        cx={160 + 158 * Math.cos(gAngle)}
+                        cy={160 + 158 * Math.sin(gAngle)}
+                        r="10"
+                        fill="none"
+                        stroke="#4ade80"
+                        className="rw-pulse"
+                      />
+                      <circle
+                        cx={160 + 158 * Math.cos(gAngle)}
+                        cy={160 + 158 * Math.sin(gAngle)}
+                        r="4.5"
+                        fill="#4ade80"
+                      />
+                    </g>
+                  )}
                   {items.map((it, i) => {
                     const gap = 9;
                     const len = C / n - gap;
                     const act = i === ci;
                     const hov = i === hoveredIdx;
+                    const isG = i === gi;
                     const col = vivid(it.hex);
                     return (
                       <circle
@@ -366,13 +492,23 @@ export default function HydrogenRainbow({
                         }}
                         className="cursor-pointer focus:outline-none"
                         style={{
-                          strokeWidth: act ? 40 : hov ? 30 : 20,
-                          opacity: act ? 1 : hov ? 0.92 : i < ci ? 0.7 : 0.32,
+                          strokeWidth: act ? 40 : hov ? 30 : isG ? 28 : 20,
+                          opacity: act
+                            ? 1
+                            : hov
+                              ? 0.92
+                              : isG
+                                ? 0.78
+                                : i < ci
+                                  ? 0.7
+                                  : 0.32,
                           filter: act
                             ? `drop-shadow(0 0 14px ${col})`
                             : hov
                               ? `drop-shadow(0 0 10px ${col})`
-                              : "none",
+                              : isG
+                                ? `drop-shadow(0 0 8px ${col})`
+                                : "none",
                           transition:
                             "stroke-width .35s cubic-bezier(.16,1,.3,1), opacity .3s ease, filter .3s ease",
                         }}
@@ -380,9 +516,44 @@ export default function HydrogenRainbow({
                     );
                   })}
                   <circle
+                    key={`rp-${ci}`}
+                    cx="160"
+                    cy="160"
+                    r={R}
+                    fill="none"
+                    stroke={accent}
+                    strokeWidth="3"
+                    className="rw-ripple pointer-events-none"
+                    style={{
+                      transformBox: "fill-box",
+                      transformOrigin: "center",
+                    }}
+                  />
+                  <circle
+                    key={`rq-${ci}`}
+                    cx="160"
+                    cy="160"
+                    r={R}
+                    fill="none"
+                    stroke={accent}
+                    strokeWidth="2"
+                    className="rw-ripple pointer-events-none"
+                    style={{
+                      transformBox: "fill-box",
+                      transformOrigin: "center",
+                      animationDelay: ".2s",
+                    }}
+                  />
+                  <circle
                     cx="160"
                     cy="160"
                     r="78"
+                    style={{
+                      filter: isGreen
+                        ? "drop-shadow(0 0 18px rgba(74,222,128,.65))"
+                        : "none",
+                      transition: "filter .6s ease",
+                    }}
                     fill="#04201a"
                     stroke="rgba(255,255,255,.1)"
                     className="pointer-events-none"
@@ -391,7 +562,10 @@ export default function HydrogenRainbow({
                     x="160"
                     y="170"
                     textAnchor="middle"
-                    fill="#fff"
+                    style={{
+                      fill: isGreen ? "#4ade80" : "#fff",
+                      transition: "fill .5s ease",
+                    }}
                     fontSize="46"
                     fontWeight="700"
                     className={`${display.className} pointer-events-none`}
@@ -400,6 +574,7 @@ export default function HydrogenRainbow({
                   </text>
                   <text
                     x="160"
+                    key={ci}
                     y="196"
                     textAnchor="middle"
                     fill={accent}
@@ -407,6 +582,7 @@ export default function HydrogenRainbow({
                     className="pointer-events-none"
                     style={{
                       letterSpacing: "0.18em",
+                      animation: "rw-wash .6s ease-out both",
                       textTransform: "uppercase",
                     }}
                   >
@@ -475,6 +651,24 @@ export default function HydrogenRainbow({
                 <p className="mt-2 text-center text-[11px] tracking-wide text-emerald-200/60">
                   {wheelHint}
                 </p>
+
+                {gi >= 0 && (
+                  <button
+                    type="button"
+                    onClick={() => goTo(gi)}
+                    className={`mx-auto mt-3 flex min-h-9 items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold text-emerald-50 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf ${
+                      isGreen
+                        ? "border-leaf/60 bg-leaf/15"
+                        : "border-white/25 hover:border-leaf/60 hover:bg-leaf/10"
+                    }`}
+                  >
+                    <span
+                      aria-hidden
+                      className="h-2 w-2 rounded-full bg-leaf shadow-[0_0_10px_#4ade80]"
+                    />
+                    {focusLabel} · {items[gi].name}
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -500,10 +694,16 @@ export default function HydrogenRainbow({
                 <span
                   className={`block h-1.5 rounded-full transition-all duration-300 group-focus-visible:ring-2 group-focus-visible:ring-emerald-300 ${
                     unit === i
-                      ? "w-5 bg-emerald-400"
+                      ? i === gi
+                        ? "w-6 bg-leaf"
+                        : "w-5 bg-emerald-400"
                       : i < unit
-                        ? "w-1.5 bg-emerald-400/60"
-                        : "w-1.5 bg-white/30 group-hover:bg-white/60"
+                        ? i === gi
+                          ? "w-2.5 bg-leaf ring-2 ring-leaf/30"
+                          : "w-1.5 bg-emerald-400/60"
+                        : i === gi
+                          ? "w-2.5 bg-leaf/80 ring-2 ring-leaf/30"
+                          : "w-1.5 bg-white/30 group-hover:bg-white/60"
                   }`}
                 />
               </button>

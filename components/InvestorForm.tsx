@@ -13,6 +13,17 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { display } from "@/lib/fonts";
 
 const MESSAGE_MAX_LENGTH = 2000;
+
+/* Small motion: errors ease in, the success check pops and draws itself. */
+const FORM_CSS = `
+@keyframes if-err{from{opacity:0;transform:translate3d(0,-4px,0)}to{opacity:1;transform:none}}
+@keyframes if-pop{0%{opacity:0;transform:scale(.5)}60%{opacity:1;transform:scale(1.1)}100%{opacity:1;transform:none}}
+@keyframes if-draw{to{stroke-dashoffset:0}}
+.if-err{animation:if-err .25s ease-out both}
+.if-pop{animation:if-pop .6s cubic-bezier(.34,1.56,.64,1) both}
+.if-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:if-draw .6s ease-out .25s forwards}
+@media (prefers-reduced-motion:reduce){.if-err,.if-pop{animation:none}.if-draw{animation:none;stroke-dashoffset:0}}
+`;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Mobile keeps 16px text and 44px height (stops iOS Safari focus zoom, meets touch target).
@@ -198,7 +209,7 @@ function Field({
             <p
               id={errorId}
               role="alert"
-              className="text-xs leading-4 text-rose-700"
+              className="if-err text-xs leading-4 text-rose-700"
             >
               {error}
             </p>
@@ -356,7 +367,8 @@ export default function InvestorForm({
             className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500"
           />
         )}
-        <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-700 ring-8 ring-emerald-50/60">
+        <style>{FORM_CSS}</style>
+        <div className="if-pop mx-auto mb-5 grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-700 ring-8 ring-emerald-50/60">
           <svg
             viewBox="0 0 24 24"
             className="h-6 w-6"
@@ -366,6 +378,8 @@ export default function InvestorForm({
             aria-hidden
           >
             <path
+              pathLength={1}
+              className="if-draw"
               d="M5 13l4 4L19 7"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -439,6 +453,7 @@ export default function InvestorForm({
       aria-busy={isSubmitting}
       className="grid gap-x-4 gap-y-5 sm:grid-cols-2"
     >
+      <style>{FORM_CSS}</style>
       {/* Hidden honeypot field for spam bots */}
       <input
         type="text"
@@ -532,7 +547,11 @@ export default function InvestorForm({
                 defaultChecked={idx === 0}
                 className="peer sr-only"
               />
-              <span className="inline-flex min-h-9 items-center rounded-lg border border-ink/15 bg-white px-3 py-1.5 text-[13px] font-medium text-ink/75 transition-all hover:border-ink/30 hover:text-ink peer-checked:border-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-900 peer-checked:shadow-[0_0_0_1px_rgba(5,150,105,0.25)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-emerald-700 peer-disabled:cursor-not-allowed peer-disabled:opacity-60 motion-reduce:transition-none">
+              <span className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-ink/15 bg-white px-3 py-1.5 text-[13px] font-medium text-ink/75 transition-all hover:border-ink/30 hover:text-ink peer-checked:border-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-900 peer-checked:[&>i]:scale-125 peer-checked:[&>i]:bg-emerald-600 peer-checked:shadow-[0_0_0_1px_rgba(5,150,105,0.25)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-emerald-700 peer-disabled:cursor-not-allowed peer-disabled:opacity-60 motion-reduce:transition-none">
+                <i
+                  aria-hidden
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-ink/20 transition-[background-color,transform] duration-150 motion-reduce:transition-none"
+                />
                 {opt}
               </span>
             </label>
@@ -582,7 +601,7 @@ export default function InvestorForm({
           ref={errorRef}
           role="alert"
           tabIndex={-1}
-          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-3 text-sm leading-5 text-rose-900 outline-none focus-visible:ring-2 focus-visible:ring-rose-400/30 sm:col-span-2"
+          className="if-err flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-3 text-sm leading-5 text-rose-900 outline-none focus-visible:ring-2 focus-visible:ring-rose-400/30 sm:col-span-2"
         >
           <svg
             viewBox="0 0 24 24"

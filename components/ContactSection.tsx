@@ -1,6 +1,6 @@
 "use client";
 
-import Reveal from "@/components/Reveal";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import InvestorForm from "@/components/InvestorForm";
 import { company } from "@/lib/company";
 import { display } from "@/lib/fonts";
@@ -82,6 +82,25 @@ const COPY = {
   },
 } as const;
 
+/* Entrance motion, started once when the section scrolls into view.
+   Off for reduced-motion users. */
+const CT_CSS = `
+@keyframes ct-rise{from{opacity:0;transform:translate3d(0,18px,0)}to{opacity:1;transform:none}}
+@keyframes ct-pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+@keyframes ct-line{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes ct-slide{from{opacity:0;transform:translate3d(-28px,0,0)}to{opacity:1;transform:none}}
+.ct-in{opacity:0}
+.ct-line{transform-origin:top;transform:scaleY(0)}
+[data-seen="true"] .ct-rise{animation:ct-rise .75s cubic-bezier(.16,1,.3,1) var(--d,0ms) both}
+[data-seen="true"] .ct-pop{animation:ct-pop .5s cubic-bezier(.34,1.56,.64,1) var(--d,0ms) both}
+[data-seen="true"] .ct-slide{animation:ct-slide .8s cubic-bezier(.16,1,.3,1) var(--d,0ms) both}
+[data-seen="true"] .ct-line{animation:ct-line 1.1s ease-out .55s both}
+@media (prefers-reduced-motion:reduce){
+.ct-in{opacity:1;animation:none!important}
+.ct-line{transform:none;animation:none!important}
+}
+`;
+
 const iconProps = {
   viewBox: "0 0 24 24",
   className: "h-4 w-4",
@@ -110,7 +129,9 @@ const Check = () => (
   </svg>
 );
 
-const sideLabel = "text-xs font-medium text-ink/55";
+const sideLabel =
+  "text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300";
+const d = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 
 export default function ContactSection() {
   const { lang } = useLanguage();
@@ -119,150 +140,205 @@ export default function ContactSection() {
   const tel = `tel:${hq.phone.replace(/[^+\d]/g, "")}`;
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${hq.address} ${hq.city}`)}`;
 
+  const sectionRef = useRef<HTMLElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.12 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   return (
-    <section id="contact" className="hx-mint py-12 sm:py-16 lg:py-24">
+    <section
+      id="contact"
+      ref={sectionRef}
+      data-seen={seen}
+      className="hx-mint py-14 sm:py-20 lg:py-28"
+    >
+      <style>{CT_CSS}</style>
       <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        <div className="max-w-2xl">
-          <p className="text-sm font-medium text-emerald-800">{c.eyebrow}</p>
-          <h2
-            className={`${display.className} mt-2 text-balance text-[1.75rem] font-semibold leading-tight text-ink sm:text-4xl lg:text-5xl`}
+        {/* header: title left, description right */}
+        <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr] lg:items-end lg:gap-16">
+          <div className="ct-in ct-rise" style={d(0)}>
+            <p className="inline-flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.22em] text-emerald-800">
+              <span className="hx-bar h-px w-8" aria-hidden />
+              {c.eyebrow}
+            </p>
+            <h2
+              className={`${display.className} mt-3 text-balance text-[1.75rem] font-semibold leading-tight text-ink sm:text-4xl lg:text-5xl`}
+            >
+              {c.title}
+            </h2>
+          </div>
+          <p
+            className="ct-in ct-rise text-pretty text-[15px] leading-7 text-ink/75 sm:text-base"
+            style={d(120)}
           >
-            {c.title}
-          </h2>
-          <p className="mt-3 text-pretty text-[15px] leading-7 text-ink/70 sm:text-base">
             {c.desc}
           </p>
         </div>
 
-        <Reveal delay={60}>
-          <ul className="mt-6 flex flex-wrap gap-2">
-            {c.badges.map((b) => (
-              <li
-                key={b}
-                className="inline-flex items-center gap-1.5 rounded-full border border-ink/10 bg-white px-3 py-1.5 text-xs font-medium text-ink/75 sm:text-[13px]"
-              >
-                <span className="text-emerald-700">
-                  <Check />
-                </span>
-                {b}
-              </li>
-            ))}
-          </ul>
-        </Reveal>
+        <ul className="mt-6 flex flex-wrap gap-2">
+          {c.badges.map((b, i) => (
+            <li
+              key={b}
+              className="ct-in ct-pop inline-flex items-center gap-1.5 rounded-full border border-emerald-900/10 bg-white px-3.5 py-1.5 text-xs font-medium text-ink/80 shadow-sm sm:text-[13px]"
+              style={d(260 + i * 110)}
+            >
+              <span className="grid h-4 w-4 place-items-center rounded-full bg-emerald-700 text-white">
+                <Check />
+              </span>
+              {b}
+            </li>
+          ))}
+        </ul>
 
-        {/* One card: info panel + form, split by a single divider line */}
-        <Reveal delay={100}>
-          <div className="mt-6 grid overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-sm lg:mt-8 lg:grid-cols-[2fr_3fr]">
-            {/* Info panel */}
-            <aside className="space-y-6 bg-mist/60 p-5 sm:p-7 lg:p-8">
-              <div>
-                <h3 className={sideLabel}>{c.audienceTitle}</h3>
-                <ul className="mt-3 space-y-3">
-                  {c.audiences.map(([t, d]) => (
-                    <li key={t} className="flex gap-3">
-                      <span
-                        className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600"
-                        aria-hidden
-                      />
-                      <span>
-                        <span className="block text-sm font-medium text-ink">
-                          {t}
-                        </span>
-                        <span className="block text-sm leading-5 text-ink/65">
-                          {d}
-                        </span>
+        {/* One card: dark info panel + form. On phones the form comes first. */}
+        <div
+          className="ct-in ct-rise mt-6 grid overflow-hidden rounded-3xl border border-emerald-900/10 bg-white shadow-[0_24px_60px_-24px_rgba(4,120,87,0.28)] lg:mt-8 lg:grid-cols-[2fr_3fr]"
+          style={d(200)}
+        >
+          {/* Info panel */}
+          <aside className="hx-forest relative order-2 space-y-7 overflow-hidden p-6 text-white sm:p-8 lg:order-1 lg:p-9">
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-leaf/15 blur-3xl"
+            />
+            <span
+              aria-hidden
+              className={`${display.className} pointer-events-none absolute -bottom-8 right-2 select-none text-[9rem] font-bold leading-none text-white/[0.04]`}
+            >
+              H₂
+            </span>
+
+            <div className="relative">
+              <h3 className={sideLabel}>{c.audienceTitle}</h3>
+              <ul className="mt-4 space-y-3.5">
+                {c.audiences.map(([t, desc], i) => (
+                  <li
+                    key={t}
+                    className="ct-in ct-slide flex gap-3"
+                    style={d(400 + i * 120)}
+                  >
+                    <span
+                      className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-leaf shadow-[0_0_10px_#4ade80]"
+                      aria-hidden
+                    />
+                    <span>
+                      <span className="block text-sm font-semibold text-white">
+                        {t}
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <dl className="space-y-4 border-t border-ink/10 pt-5">
-                <div className="flex gap-3">
-                  <span className="mt-0.5 text-emerald-700">
-                    <Pin />
-                  </span>
-                  <div className="min-w-0">
-                    <dt className={sideLabel}>{c.hqTitle}</dt>
-                    <dd className="mt-1 text-sm leading-6 text-ink/80">
-                      {hq.city}
-                      <br />
-                      {hq.address}
-                      <br />
-                      <a
-                        href={mapUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-0.5 inline-block text-[13px] font-medium text-emerald-800 underline-offset-4 transition-colors hover:text-emerald-900 hover:underline"
-                      >
-                        {c.map} ↗
-                      </a>
-                    </dd>
-                  </div>
-                </div>
-                <div className="flex gap-3">
-                  <span className="mt-0.5 text-emerald-700">
-                    <Phone />
-                  </span>
-                  <div>
-                    <dt className={sideLabel}>{c.phone}</dt>
-                    <dd className="mt-1 text-sm">
-                      <a
-                        href={tel}
-                        className="text-ink/80 transition-colors hover:text-emerald-800"
-                      >
-                        {hq.phone}
-                      </a>
-                    </dd>
-                  </div>
-                </div>
-              </dl>
-
-              <div className="border-t border-ink/10 pt-5">
-                <h3 className={sideLabel}>{c.nextTitle}</h3>
-                <ol className="mt-3 space-y-3">
-                  {c.next.map(([t, d], i) => (
-                    <li key={t} className="flex gap-3">
-                      <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-700 text-[11px] font-medium tabular-nums text-white">
-                        {i + 1}
+                      <span className="block text-sm leading-5 text-white/70">
+                        {desc}
                       </span>
-                      <span>
-                        <span className="block text-sm font-medium text-ink">
-                          {t}
-                        </span>
-                        <span className="block text-sm leading-5 text-ink/65">
-                          {d}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </aside>
-
-            {/* Form panel. Divider is a horizontal line on mobile, vertical from lg up */}
-            <div className="border-t border-ink/10 p-5 sm:p-7 lg:border-l lg:border-t-0 lg:p-8">
-              <h3
-                className={`${display.className} text-xl font-semibold text-ink sm:text-2xl`}
-              >
-                {c.formTitle}
-              </h3>
-              <p className="mt-1.5 max-w-xl text-sm leading-6 text-ink/65">
-                {c.formSub}
-              </p>
-              <div className="mt-5">
-                <InvestorForm embedded />
-              </div>
-              <p className="mt-5 flex items-center gap-2 border-t border-ink/10 pt-4 text-xs leading-5 text-ink/55">
-                <svg {...iconProps} className="h-4 w-4 shrink-0 text-ink/50">
-                  <rect x="5" y="11" width="14" height="9" rx="2" />
-                  <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-                </svg>
-                {c.privacy}
-              </p>
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
+
+            <div className="relative space-y-3 border-t border-white/10 pt-6">
+              <a
+                href={mapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex min-h-11 gap-3 rounded-xl border border-white/15 bg-white/[0.04] p-3.5 transition-colors hover:border-leaf/50 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf motion-reduce:transition-none"
+              >
+                <span className="mt-0.5 text-leaf">
+                  <Pin />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs text-white/60">
+                    {c.hqTitle}
+                  </span>
+                  <span className="mt-1 block text-sm leading-6 text-white">
+                    {hq.city}
+                    <br />
+                    {hq.address}
+                  </span>
+                  <span className="mt-1 inline-block text-[13px] font-medium text-leaf transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none">
+                    {c.map} ↗
+                  </span>
+                </span>
+              </a>
+              <a
+                href={tel}
+                className="group flex min-h-11 items-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] p-3.5 transition-colors hover:border-leaf/50 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf motion-reduce:transition-none"
+              >
+                <span className="text-leaf">
+                  <Phone />
+                </span>
+                <span>
+                  <span className="block text-xs text-white/60">{c.phone}</span>
+                  <span className="mt-0.5 block text-sm font-medium text-white">
+                    {hq.phone}
+                  </span>
+                </span>
+              </a>
+            </div>
+
+            <div className="relative border-t border-white/10 pt-6">
+              <h3 className={sideLabel}>{c.nextTitle}</h3>
+              <ol className="relative mt-4 space-y-5">
+                <span
+                  aria-hidden
+                  className="ct-line absolute bottom-3 left-3 top-3 w-px -translate-x-1/2 bg-gradient-to-b from-sky via-emerald-400 to-leaf"
+                />
+                {c.next.map(([t, desc], i) => (
+                  <li
+                    key={t}
+                    className="ct-in ct-rise relative flex gap-3.5"
+                    style={d(600 + i * 160)}
+                  >
+                    <span className="relative z-10 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-leaf text-[11px] font-semibold tabular-nums text-[#04201a] ring-4 ring-[#04201a]">
+                      {i + 1}
+                    </span>
+                    <span>
+                      <span className="block text-sm font-semibold text-white">
+                        {t}
+                      </span>
+                      <span className="block text-sm leading-5 text-white/70">
+                        {desc}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </aside>
+
+          {/* Form panel */}
+          <div className="order-1 p-5 sm:p-7 lg:order-2 lg:p-9">
+            <h3
+              className={`${display.className} text-xl font-semibold text-ink sm:text-2xl`}
+            >
+              {c.formTitle}
+            </h3>
+            <p className="mt-1.5 max-w-xl text-sm leading-6 text-ink/70">
+              {c.formSub}
+            </p>
+            <div className="mt-6">
+              <InvestorForm embedded />
+            </div>
+            <p className="mt-6 flex items-center gap-2 border-t border-ink/10 pt-4 text-xs leading-5 text-ink/60">
+              <svg {...iconProps} className="h-4 w-4 shrink-0 text-emerald-700">
+                <rect x="5" y="11" width="14" height="9" rx="2" />
+                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+              </svg>
+              {c.privacy}
+            </p>
           </div>
-        </Reveal>
+        </div>
       </div>
     </section>
   );

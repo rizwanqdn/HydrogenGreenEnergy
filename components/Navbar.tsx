@@ -2,12 +2,14 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import Logo from "@/components/Logo";
+import BrandName from "@/components/BrandName";
 import { BRAND } from "@/lib/brand";
 import { display } from "@/lib/fonts";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -29,41 +31,125 @@ const links = [
   { href: "#leadership", id: "leadership", en: "Leadership", ja: "経営陣" },
 ];
 
-/* Drawer-style 3D fold: the bar folds open downward into one horizontal row of
-   items, the items arrive one after another, and #page-shell is pushed down and
-   tilts back in 3D underneath. Colours match .hx-forest, the stat band and the
-   footer. */
+/* Timing. Exit is faster than enter. The panel and the page card always use
+   the same duration + easing, so they move as one piece in both directions. */
+const OPEN_MS = 780;
+const CLOSE_MS = 560;
+
+/* Drawer-style 3D fold.
+
+- The bar folds open downward into one row of items.
+- #page-shell becomes a rounded 3D card hinged from the left edge that sits
+     a fixed gap (--fm-gap) BELOW the panel and bends back into 3D space.
+- The dark backdrop is a fixed pseudo-element on <body> that fades, and the
+     card paints its own page background. Nothing swaps the body background,
+     so there is no colour flash when the menu closes.
+- The card is dimmed with a cheap fixed overlay instead of `filter` on the
+     tall page, which was repainting the whole document every frame.
+- Clip-path vars (--fm-sy / --fm-bt) change instantly, only the corner
+     radius (--fm-r, a registered property) is animated. */
 const FOLD_CSS = `
-.fm-root{position:fixed;inset:0;z-index:40;perspective:1800px;perspective-origin:50% 0;visibility:hidden;pointer-events:none;transition:visibility 0s linear 850ms}
+@property --fm-r{syntax:"<length>";inherits:false;initial-value:0px}
+:root{
+  --fm-in:${OPEN_MS}ms;
+  --fm-out:${CLOSE_MS}ms;
+  --fm-ease-in:cubic-bezier(.22,1,.36,1);
+  --fm-ease-out:cubic-bezier(.4,0,.2,1);
+  --fm-gap:16px;
+}
+
+/* ---------------------------- panel ---------------------------- */
+.fm-root{position:fixed;inset:0;z-index:40;perspective:1800px;perspective-origin:50% 0;visibility:hidden;pointer-events:none;transition:visibility 0s linear calc(var(--fm-out) + 80ms)}
 .fm-root[data-open="true"]{visibility:visible;pointer-events:auto;transition-delay:0s}
 .fm-scrim{position:absolute;inset:0;border:0;padding:0;background:transparent;cursor:default}
 .fm-panel{position:absolute;top:0;left:0;right:0;max-height:calc(100dvh - 1.5rem);overflow-x:hidden;overflow-y:auto;scrollbar-width:none;transform-origin:50% 0;transform:rotateX(-92deg);backface-visibility:hidden;will-change:transform;
   background:radial-gradient(48rem 18rem at 85% 0%,rgba(16,185,129,.26),transparent 62%),radial-gradient(40rem 16rem at 0% 100%,rgba(14,165,233,.16),transparent 62%),#04201a;
-  border-radius:0 0 32px 32px;box-shadow:inset 0 -1px 0 rgba(255,255,255,.1),0 24px 60px -20px rgba(0,0,0,.55);
-  transition:transform 800ms cubic-bezier(.76,0,.24,1) 120ms}
+  border-radius:0 0 32px 32px;box-shadow:inset 0 -1px 0 rgba(255,255,255,.1),0 26px 50px -22px rgba(0,0,0,.6);
+  transition:transform var(--fm-out) var(--fm-ease-out)}
 .fm-panel::-webkit-scrollbar{display:none}
-.fm-root[data-open="true"] .fm-panel{transform:rotateX(0);transition-delay:0s}
-.fm-panel::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,0) 55%);opacity:1;transition:opacity 700ms ease}
-.fm-root[data-open="true"] .fm-panel::after{opacity:0}
-.fm-item{opacity:0;transform:translate3d(0,-16px,0) rotateX(-45deg);transform-origin:50% 0;transition:opacity 250ms ease,transform 250ms ease}
-.fm-root[data-open="true"] .fm-item{opacity:1;transform:none;transition:opacity 600ms ease,transform 900ms cubic-bezier(.16,1,.3,1);transition-delay:calc(380ms + var(--k) * 60ms)}
+.fm-root[data-open="true"] .fm-panel{transform:rotateX(0);transition:transform var(--fm-in) var(--fm-ease-in)}
+.fm-panel::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,0) 55%);opacity:1;transition:opacity var(--fm-out) ease}
+.fm-root[data-open="true"] .fm-panel::after{opacity:0;transition-duration:var(--fm-in)}
+
+/* items: quick fade out, staggered arrival in */
+.fm-item{opacity:0;transform:translate3d(0,-14px,0);transition:opacity 180ms ease,transform 180ms ease}
+.fm-root[data-open="true"] .fm-item{opacity:1;transform:none;transition:opacity 520ms ease,transform 760ms cubic-bezier(.16,1,.3,1);transition-delay:calc(200ms + var(--k) * 55ms)}
+
 .fm-link{position:relative;display:inline-flex;align-items:baseline;gap:.4rem;padding:.55rem .15rem;color:rgba(232,247,240,.68);white-space:nowrap;transition:color .3s ease}
 .fm-link::after{content:"";position:absolute;left:0;right:0;bottom:.2rem;height:2px;background:linear-gradient(90deg,#0ea5e9,#4ade80);transform:scaleX(0);transform-origin:0 50%;transition:transform .5s cubic-bezier(.16,1,.3,1)}
 .fm-link:hover,.fm-link:focus-visible,.fm-link[data-active="true"]{color:#fff}
 .fm-link:hover::after,.fm-link:focus-visible::after,.fm-link[data-active="true"]::after{transform:scaleX(1)}
 .fm-link:focus-visible{outline:2px solid #4ade80;outline-offset:4px;border-radius:6px}
-html:has(body[data-fm-bg]),body[data-fm-bg]{background:#04201a}
-#page-shell{clip-path:inset(var(--fm-sy,0px) 0 var(--fm-bt,0px) 0 round 0px);transition:transform 900ms cubic-bezier(.76,0,.24,1),clip-path 900ms cubic-bezier(.76,0,.24,1),filter 600ms ease}
-body[data-menu="open"] #page-shell{clip-path:inset(var(--fm-sy,0px) 0 var(--fm-bt,0px) 0 round 32px);transform:perspective(1400px) translate3d(0,calc(var(--fm-h,7rem) + 16px),-120px) rotateX(7deg) scale(.93);transform-origin:50% var(--fm-sy,0px);filter:brightness(.88)}
+
+/* --------------------- backdrop + dim (on <body>) --------------------- */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:#04201a;opacity:0;transition:opacity 0s linear calc(var(--fm-out) + 60ms)}
+body[data-menu="open"]::before{opacity:1;transition:opacity 220ms ease}
+body::after{content:"";position:fixed;inset:0;z-index:30;pointer-events:none;background:#04201a;opacity:0;transition:opacity var(--fm-out) var(--fm-ease-out)}
+body[data-menu="open"]::after{opacity:.24;transition:opacity var(--fm-in) var(--fm-ease-in)}
+
+/* ----------------------------- page card ----------------------------- */
+#page-shell{
+  --fm-r:0px;
+  position:relative;
+  isolation:isolate;
+  background-color:var(--background,#eef9f3);
+  background-image:radial-gradient(56rem 28rem at 85% 0%,rgba(52,211,153,.12),transparent 65%),radial-gradient(48rem 26rem at 10% 35%,rgba(56,189,248,.08),transparent 65%);
+  transition:transform var(--fm-out) var(--fm-ease-out),--fm-r var(--fm-out) var(--fm-ease-out);
+}
+body[data-fm-active] #page-shell{
+  clip-path:inset(var(--fm-sy,0px) 0 var(--fm-bt,0px) 0 round var(--fm-r));
+  transform-origin:50% var(--fm-sy,0px);
+  transform:perspective(1150px) translate3d(0,0,0) rotateX(0deg) scale(1);
+  will-change:transform;
+}
+body[data-menu="open"] #page-shell{
+  --fm-r:32px;
+  transform:perspective(1150px) translate3d(0,calc(var(--fm-h,112px) + var(--fm-gap)),-36px) rotateX(11deg) scale(.91);
+  transition:transform var(--fm-in) var(--fm-ease-in),--fm-r var(--fm-in) var(--fm-ease-in);
+}
+
+/* Centered top-edge 3D rim + overhead light-glint */
+body[data-fm-active] #page-shell::after{
+  content:"";
+  position:absolute;
+  top:var(--fm-sy,0px);
+  left:0;
+  right:0;
+  height:100dvh;
+  z-index:40;
+  pointer-events:none;
+  border-radius:var(--fm-r);
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,.16),
+    inset 0 2px 0 rgba(167,243,208,.38);
+  background:linear-gradient(
+    180deg,
+    rgba(255,255,255,.16) 0%,
+    rgba(167,243,208,.05) 18%,
+    transparent 45%
+  );
+  opacity:0;
+  transition:opacity var(--fm-out) var(--fm-ease-out);
+}
+body[data-menu="open"] #page-shell::after{
+  opacity:1;
+  transition:opacity var(--fm-in) var(--fm-ease-in);
+}
+
 @media (prefers-reduced-motion:reduce){
   .fm-panel{transform:none!important;opacity:0;transition:opacity 200ms ease!important}
   .fm-root[data-open="true"] .fm-panel{opacity:1}
   .fm-panel::after{display:none}
   .fm-item{transform:none!important;transition:opacity 200ms ease!important;transition-delay:0s!important}
-  #page-shell{transition:none}
-  body[data-menu="open"] #page-shell{transform:translate3d(0,var(--fm-h,7rem),0);filter:none;clip-path:none}
+  body::before,body::after{transition:none!important}
+  #page-shell,body[data-menu="open"] #page-shell{transition:none!important}
+  body[data-menu="open"] #page-shell{--fm-r:0px;transform:translate3d(0,calc(var(--fm-h,112px) + var(--fm-gap)),0)}
+  body[data-fm-active] #page-shell::after{display:none}
 }
 `;
+
+const useIsoLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 export default function Navbar() {
   const { lang, setLang } = useLanguage();
@@ -71,9 +157,8 @@ export default function Navbar() {
   const [activeId, setActiveId] = useState("");
   const [open, setOpen] = useState(false);
   const [overHero, setOverHero] = useState(true);
-  // Bar is transparent over the hero, forest green (same as the footer and
-  // stat band) everywhere else. Text is light in both states.
-  const solid = !overHero && !open;
+  // The bar is transparent over the hero and forest green everywhere else.
+  const barVisible = !overHero;
   const panelRef = useRef<HTMLDivElement | null>(null);
   const measureRef = useRef<() => void>(() => {});
   const [present, setPresent] = useState<string[] | null>(null);
@@ -109,27 +194,35 @@ export default function Navbar() {
     };
   }, []);
 
-  // Only list sections that really exist on this page.
+  // Only list sections that really exist on this page. Skip the state update
+  // when nothing changed so opening the menu does not trigger a re-render.
   useEffect(() => {
-    setPresent(
-      links.filter((l) => document.getElementById(l.id)).map((l) => l.id),
+    const next = links
+      .filter((l) => document.getElementById(l.id))
+      .map((l) => l.id);
+    setPresent((prev) =>
+      prev && prev.join("|") === next.join("|") ? prev : next,
     );
   }, [open]);
 
-  // While open: turn the visible screen into a rounded card, push it down by
-  // the panel height and tilt it back in 3D (body attribute + CSS vars). Page
-  // scroll is blocked with event handlers (not overflow:hidden, which can
-  // reset the scroll position). Vars are cleared after the close animation.
+  // While open: the visible screen becomes a rounded 3D card, pushed down by
+  // the panel height plus a gap and bent from the left edge. Page scroll is
+  // blocked with event handlers (not overflow:hidden, which can reset scroll).
+  //
+  // Close sequence: data-menu is removed first so the card travels back, and
+  // data-fm-active (clip window + vars) is only removed once the motion is
+  // over. Removing them earlier is what made the old version flicker.
   const cleanupTimer = useRef<number | null>(null);
-  useEffect(() => {
+  useIsoLayoutEffect(() => {
     if (!open) return;
     const body = document.body;
+    const shell = document.getElementById("page-shell");
     if (cleanupTimer.current) {
       window.clearTimeout(cleanupTimer.current);
       cleanupTimer.current = null;
     }
+
     const measure = () => {
-      const shell = document.getElementById("page-shell");
       const sy = window.scrollY;
       const total = shell
         ? shell.offsetHeight
@@ -147,12 +240,16 @@ export default function Navbar() {
     measureRef.current = measure;
     measure();
 
+    // 1) switch to the flat "active" state, 2) force a style flush so the
+    // browser records it, 3) switch to open. The card then animates from flat.
+    body.dataset.fmActive = "1";
+    void shell?.getBoundingClientRect();
+    body.dataset.menu = "open";
+    shell?.setAttribute("inert", "");
+    window.dispatchEvent(new Event("fm:menu"));
+
     const ro = panelRef.current ? new ResizeObserver(measure) : null;
     if (panelRef.current) ro?.observe(panelRef.current);
-
-    body.dataset.menu = "open";
-    body.dataset.fmBg = "1";
-    window.dispatchEvent(new Event("fm:menu"));
 
     const stop = (e: Event) => {
       if (panelRef.current?.contains(e.target as Node)) return;
@@ -180,25 +277,33 @@ export default function Navbar() {
     window.addEventListener("touchmove", stop, { passive: false });
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", measure);
+
     return () => {
       ro?.disconnect();
-      delete body.dataset.menu;
       window.removeEventListener("wheel", stop);
       window.removeEventListener("touchmove", stop);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", measure);
+
+      // Start the return trip.
+      delete body.dataset.menu;
+      shell?.removeAttribute("inert");
+
+      // Tear everything else down only after the card is back in place.
       cleanupTimer.current = window.setTimeout(() => {
+        delete body.dataset.fmActive;
         body.style.removeProperty("--fm-h");
         body.style.removeProperty("--fm-sy");
         body.style.removeProperty("--fm-bt");
-        delete body.dataset.fmBg;
+        cleanupTimer.current = null;
         window.dispatchEvent(new Event("fm:menu"));
-      }, 1000);
+      }, CLOSE_MS + 120);
     };
   }, [open]);
 
   // Jump to the section while the page is still the tilted card, then close,
-  // so the card folds back already showing the right place.
+  // so the card travels back already showing the right place. The clip vars
+  // are not transitioned, so the new window is applied instantly.
   const go = (e: ReactMouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
     const el = href === "#top" ? null : document.querySelector(href);
@@ -206,10 +311,8 @@ export default function Navbar() {
       ? Math.max(0, el.getBoundingClientRect().top + window.scrollY - 64)
       : 0;
     window.scrollTo({ top, behavior: "instant" as ScrollBehavior });
-    requestAnimationFrame(() => {
-      measureRef.current();
-      setOpen(false);
-    });
+    measureRef.current();
+    requestAnimationFrame(() => setOpen(false));
   };
 
   const contactLabel = lang === "ja" ? "お問い合わせ" : "Contact";
@@ -290,14 +393,23 @@ export default function Navbar() {
       </div>
 
       {/* ------------------------------- BAR -------------------------------- */}
-      <div
-        className={`relative z-50 rounded-b-[28px] transition-[background-color,box-shadow,border-color] duration-300 ${
-          solid
-            ? "border-b border-white/10 bg-[#04201a]/90 backdrop-blur-xl"
-            : "bg-transparent"
-        } ${scrolled && solid && !open ? "shadow-lg shadow-black/20" : ""}`}
-      >
-        <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-8">
+      <div className="relative z-50">
+        {/* Background lives on its own layer and only its opacity changes.
+            Toggling backdrop-filter or the background on the bar itself made it
+            pop on open and close. On close it fades in late, after the panel has
+            folded away, so white text is never shown over the light page. */}
+        <div
+          aria-hidden
+          className={`pointer-events-none absolute inset-0 rounded-b-[28px] border-b bg-[#04201a]/90 backdrop-blur-xl transition-[opacity,border-color,box-shadow] duration-300 ${
+            barVisible && !open ? "opacity-100" : "opacity-0"
+          } ${barVisible && !open ? "border-white/10" : "border-transparent"} ${
+            scrolled && barVisible && !open
+              ? "shadow-lg shadow-black/20"
+              : "shadow-none"
+          }`}
+          style={{ transitionDelay: open ? "0ms" : `${CLOSE_MS * 0.4}ms` }}
+        />
+        <nav className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-8">
           <a
             href="#top"
             className="flex min-w-0 items-center gap-2.5 sm:gap-3"
@@ -311,7 +423,7 @@ export default function Navbar() {
               <span
                 className={`${display.className} block text-base font-semibold tracking-[0.1em] text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.5)]`}
               >
-                {BRAND.name}
+                <BrandName name={BRAND.name} />
               </span>
               <span className="hidden text-[10px] uppercase tracking-[0.2em] text-white/75 [text-shadow:0_1px_8px_rgba(0,0,0,0.5)] min-[400px]:block">
                 {BRAND.tagline[lang]}

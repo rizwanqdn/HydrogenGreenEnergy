@@ -1,136 +1,141 @@
-"use client";
-
-import { useId } from "react";
-
 type LogoProps = {
   /** Width and height in pixels. */
   size?: number;
-  /** Set the text colour (e.g. "text-ink" or "text-white"); the ring, orbit and bond follow it. */
+  /** Set the text colour (e.g. "text-ink" or "text-white"); the wind streaks follow it. */
   className?: string;
   /** Turn off all motion (e.g. for print or very small uses). */
   still?: boolean;
 };
 
 /**
- * Company mark — Japanese Green Hydrogen (H₂)
- * - Green disc  = renewable energy
- * - Red disc    = Japan (technology, the rising sun)
- * - Overlap     = H₂ covalent bond
- * - Orbit       = sky-blue clean energy electron circling the molecule
+ * ENOHY mark: a big green leaf carrying the energy sign
+ * - Leaf (two-tone)   = green, renewable; midrib and veins drawn inside
+ * - Lightning bolt    = energy
+ * - Sway + streaks    = the leaf moves in the wind, which is where the energy comes from
+ * No letters: the "ENOHY Energy of Hydrogen" wordmark sits beside it.
  */
+
+const WIND = "M0 0Q12 -6 24 0T48 0T64 0";
+
+// Wind streaks: y position and start delay. Drawn behind the leaf, so they show only at its sides.
+const STREAKS: [number, string][] = [
+  [20, "0s"],
+  [33, "0.9s"],
+  [46, "1.7s"],
+];
+
 export default function Logo({
   size = 40,
   className = "",
   still = false,
 }: LogoProps) {
-  const uid = useId().replace(/:/g, "");
-  const clipLeftId = `logo-clip-left-${uid}`;
-  const glowId = `logo-glow-${uid}`;
-  const arcId = `logo-arc-${uid}`;
-
   return (
     <svg
       viewBox="0 0 64 64"
       width={size}
       height={size}
       role="img"
-      aria-label="Company logo"
+      aria-label="ENOHY logo"
       className={`shrink-0 ${className}`}
     >
-      <defs>
-        <clipPath id={clipLeftId}>
-          <circle cx="25" cy="32" r="11.5" />
-        </clipPath>
-        <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.9" />
-          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={arcId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#38bdf8" />
-          <stop offset="100%" stopColor="#34d399" />
-        </linearGradient>
-      </defs>
-
-      {/* Subtle outer orbital track */}
-      <circle
-        cx="32"
-        cy="32"
-        r="27.5"
+      {/* Wind streaks, flowing left to right behind the leaf */}
+      <g
         fill="none"
         stroke="currentColor"
-        strokeOpacity="0.2"
-        strokeWidth="1.25"
-      />
-
-      {/* Animated energy arc along the orbit (sky blue to green) */}
-      <circle
-        cx="32"
-        cy="32"
-        r="27.5"
-        fill="none"
-        stroke={`url(#${arcId})`}
-        strokeWidth="1.75"
+        strokeOpacity="0.4"
+        strokeWidth="1.5"
         strokeLinecap="round"
-        strokeDasharray="46 130"
       >
-        {!still && (
-          <animateTransform
-            attributeName="transform"
-            type="rotate"
-            from="0 32 32"
-            to="360 32 32"
-            dur="7s"
-            repeatCount="indefinite"
-          />
-        )}
-      </circle>
-
-      {/* Orbiting electron */}
-      <g>
-        {!still && (
-          <animateTransform
-            attributeName="transform"
-            type="rotate"
-            from="0 32 32"
-            to="360 32 32"
-            dur="7s"
-            repeatCount="indefinite"
-          />
-        )}
-        <circle cx="32" cy="4.5" r="5.5" fill={`url(#${glowId})`} />
-        <circle cx="32" cy="4.5" r="2.6" fill="currentColor" />
+        {STREAKS.map(([y, delay]) => (
+          <path
+            key={y}
+            d={WIND}
+            transform={`translate(0 ${y})`}
+            pathLength="64"
+            strokeDasharray="14 50"
+            strokeDashoffset={still ? -22 : 14}
+          >
+            {!still && (
+              <animate
+                attributeName="stroke-dashoffset"
+                values="14;-64"
+                dur="2.8s"
+                begin={delay}
+                repeatCount="indefinite"
+              />
+            )}
+          </path>
+        ))}
       </g>
 
-      {/* H₂ Molecule */}
+      {/* Leaf sways from its stem; a second, slower flutter makes it feel organic */}
       <g>
-        {/* Renewable Green Atom */}
-        <circle cx="25" cy="32" r="11.5" fill="#22c55e" />
-        {/* Japan Rising Sun Atom */}
-        <circle cx="39" cy="32" r="11.5" fill="#c8102e" />
-        {/* Covalent Bond Overlap */}
-        <circle
-          cx="39"
-          cy="32"
-          r="11.5"
-          fill="currentColor"
-          clipPath={`url(#${clipLeftId})`}
-        />
-        {/* Crisp H₂ monogram */}
-        <text
-          x="32"
-          y="35.5"
-          textAnchor="middle"
-          fill="#ffffff"
-          fontSize="10.5"
-          fontWeight="700"
-          fontFamily="system-ui, sans-serif"
-          letterSpacing="-0.5"
-        >
-          H
-          <tspan dy="2" fontSize="7.5">
-            2
-          </tspan>
-        </text>
+        {!still && (
+          <animateTransform
+            attributeName="transform"
+            type="rotate"
+            values="-5 32 60;6 32 60;-5 32 60"
+            keyTimes="0;0.5;1"
+            calcMode="spline"
+            keySplines="0.45 0 0.55 1;0.45 0 0.55 1"
+            dur="5s"
+            repeatCount="indefinite"
+          />
+        )}
+        <g>
+          {!still && (
+            <animateTransform
+              attributeName="transform"
+              type="rotate"
+              values="2.5 32 45;-3 32 45;2.5 32 45"
+              keyTimes="0;0.5;1"
+              calcMode="spline"
+              keySplines="0.45 0 0.55 1;0.45 0 0.55 1"
+              dur="3.1s"
+              repeatCount="indefinite"
+            />
+          )}
+
+          {/* Stem */}
+          <path
+            d="M32 57V62"
+            fill="none"
+            stroke="#15803d"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
+
+          {/* Leaf body, with a darker right half for depth */}
+          <path d="M32 57C13 47 11 25 30 6C51 22 52 46 32 57Z" fill="#22c55e" />
+          <path d="M32 57C32 40 31 26 30 6C51 22 52 46 32 57Z" fill="#16a34a" />
+
+          {/* Midrib and veins (kept clear of the EH₂ tag in the middle) */}
+          <g
+            fill="none"
+            stroke="#ffffff"
+            strokeOpacity="0.85"
+            strokeLinecap="round"
+          >
+            <path d="M32 57C32 40 31 26 30 9" strokeWidth="1.8" />
+            <g strokeWidth="1.4">
+              <path d="M31.8 50Q26.5 49 21.5 44.5" />
+              <path d="M31.8 50Q37.5 49 42.5 44.5" />
+              <path d="M30.9 22.5Q26.8 20.5 23.5 16.5" />
+              <path d="M30.9 22.5Q35.5 20.5 38.5 16.5" />
+              <path d="M30.4 17Q28 14.5 27.5 12.5" />
+              <path d="M30.4 17Q33 14.5 33.8 12.5" />
+            </g>
+          </g>
+
+          {/* Energy sign: lightning bolt in the centre of the leaf */}
+          <path
+            d="M35.5 25L26 36H31.8L28.5 46L38.5 33.5H32.8Z"
+            fill="#ffffff"
+            stroke="#ffffff"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+        </g>
       </g>
     </svg>
   );
