@@ -12,7 +12,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import SectionHeader from "@/components/SectionHeader";
 import ContactSection from "@/components/ContactSection";
 import SiteFooter from "@/components/SiteFooter";
-
+import HydrogenBusScroll from "@/components/HydrogenBusScroll";
 /* -------------------------------------------------------------------------- */
 /*  Green-hydrogen visual layer (palette, motion, helpers)                    */
 /* -------------------------------------------------------------------------- */
@@ -1060,7 +1060,7 @@ export default function Home() {
 
           {/* --------------------------- END-TO-END --------------------------- */}
           <HydrogenEndToEnd t={t.rainbow.endToEnd} />
-
+          <HydrogenBusScroll lang={lang} />
           {/* ------------------------------ CONTACT --------------------------- */}
           <ContactSection />
         </main>
