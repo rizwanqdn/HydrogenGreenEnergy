@@ -15,6 +15,7 @@ const COPY = {
     links: [
       ["Home", "#top"],
       ["Hydrogen rainbow", "#rainbow"],
+      ["Applications", "#applications"],
       ["Contact", "#contact"],
     ],
     office: "Head office & enquiries",
@@ -34,6 +35,7 @@ const COPY = {
     links: [
       ["ホーム", "#top"],
       ["水素レインボー", "#rainbow"],
+      ["活用事例", "#applications"],
       ["お問い合わせ", "#contact"],
     ],
     office: "本社・お問い合わせ",

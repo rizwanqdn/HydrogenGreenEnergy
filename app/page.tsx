@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Player } from "@remotion/player";
+import { PerspectiveMarquee } from "@/components/ui/remocn-perspective-marquee";
 import Navbar from "@/components/Navbar";
-import Reveal from "@/components/Reveal";
 import { company } from "@/lib/company";
 import { BRAND } from "@/lib/brand";
 import StoryHero from "@/components/StoryHero";
@@ -12,9 +13,10 @@ import { useLanguage } from "@/components/LanguageProvider";
 import SectionHeader from "@/components/SectionHeader";
 import ContactSection from "@/components/ContactSection";
 import SiteFooter from "@/components/SiteFooter";
-import HydrogenBusScroll from "@/components/HydrogenBusScroll";
+import HydrogenPhotoGrid from "@/components/HydrogenPhotoGrid";
+
 /* -------------------------------------------------------------------------- */
-/*  Green-hydrogen visual layer (palette, motion, helpers)                    */
+/*  Green-hydrogen visual layer (palette, compositor-only motion, helpers)    */
 /* -------------------------------------------------------------------------- */
 
 const HX_CSS = `
@@ -42,27 +44,66 @@ section[id]{scroll-margin-top:4.5rem}
 @keyframes hx-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .hx-swap{animation:hx-swap .5s cubic-bezier(.2,.7,.2,1)}
 .hx-fill{transform-origin:left;animation:hx-fill 5.5s linear forwards}
+
+/* Native CSS Scroll Progress (Zero JS in supported browsers) */
+@supports (animation-timeline: scroll()) {
+  .hx-scroll-progress {
+    animation: hx-progress-grow linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+@keyframes hx-progress-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Low-GPU compositor-only scroll reveal */
+.hx-reveal {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hx-reveal[data-visible="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
 @media (prefers-reduced-motion:reduce){
   .hx-swap,.hx-fill{animation:none}
   html{scroll-behavior:auto}
   .hx-bar,.hx-shine::after,.hx-marquee,.hx-kenburns{animation:none}
   .hx-zoom:hover img{transform:none}
+  .hx-reveal{opacity:1!important;transform:none!important;transition:none!important}
 }
 `;
 
+/* -------------------------------------------------------------------------- */
+/*  Low-GPU Scroll Progress Bar                                               */
+/* -------------------------------------------------------------------------- */
+
 function ScrollProgress() {
-  const [p, setP] = useState(0);
+  const barRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
+    if (CSS.supports("animation-timeline", "scroll()")) return;
+
     let raf = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const h = document.documentElement;
-        const max = h.scrollHeight - h.clientHeight;
-        setP(max > 0 ? h.scrollTop / max : 0);
-      });
+    const update = () => {
+      raf = 0;
+      const el = barRef.current;
+      if (!el) return;
+      const h = document.documentElement;
+      const max = h.scrollHeight - h.clientHeight;
+      const p = max > 0 ? h.scrollTop / max : 0;
+      el.style.transform = `scaleX(${p})`;
     };
-    onScroll();
+
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+
+    update();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
@@ -71,14 +112,62 @@ function ScrollProgress() {
       window.removeEventListener("resize", onScroll);
     };
   }, []);
+
   return (
     <div
+      ref={barRef}
       aria-hidden
-      className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-gradient-to-r from-sky via-emerald-500 to-leaf"
-      style={{ transform: `scaleX(${p})` }}
+      className="hx-scroll-progress pointer-events-none fixed inset-x-0 top-0 z-[70] h-[3px] origin-left bg-gradient-to-r from-sky via-emerald-500 to-leaf"
+      style={{ transform: "scaleX(0)" }}
     />
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/*  Low-GPU Scroll Reveal Wrapper                                             */
+/* -------------------------------------------------------------------------- */
+
+function ScrollSection({
+  children,
+  delay = 0,
+}: {
+  children: ReactNode;
+  delay?: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.06, rootMargin: "0px 0px -32px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      data-visible={visible}
+      style={{ transitionDelay: `${delay}ms` }}
+      className="hx-reveal"
+    >
+      {children}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  StatBand with Light Green BG, Emerald Text & 3D Perspective Marquee       */
+/* -------------------------------------------------------------------------- */
 
 const BAND = {
   en: {
@@ -117,43 +206,95 @@ const BAND = {
 
 function StatBand({ lang }: { lang: "en" | "ja" }) {
   const b = BAND[lang];
-  const loop = [...b.ticker, ...b.ticker];
+  const bandRef = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = bandRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.15 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   return (
     <section
-      className="hx-forest relative overflow-hidden text-white"
+      ref={bandRef}
+      className="relative overflow-hidden border-y border-emerald-900/10 bg-[#eef9f3] text-[#04201a]"
       aria-label="Highlights"
     >
-      <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-8">
+      {/* Subtle top emerald radial tint */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(40rem 18rem at 50% 0%, rgba(16,185,129,0.12), transparent 70%)",
+        }}
+      />
+
+      {/* Stats Grid */}
+      <div className="relative mx-auto max-w-7xl px-4 pb-8 pt-12 sm:px-8 sm:pb-10 sm:pt-16">
+        <dl className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4 lg:gap-6">
           {b.stats.map(([v, l], i) => (
-            <Reveal key={v} delay={i * 80}>
-              <div className="border-l border-emerald-400/30 pl-4 sm:pl-5">
-                <dt className="bg-gradient-to-r from-sky to-leaf bg-clip-text text-2xl font-semibold tabular-nums tracking-tight text-transparent sm:text-3xl">
-                  {v}
-                </dt>
-                <dd className="mt-1.5 text-pretty text-xs leading-5 text-white/65 sm:text-sm sm:leading-6">
-                  {l}
-                </dd>
-              </div>
-            </Reveal>
+            <div
+              key={v}
+              data-visible={visible}
+              style={{ transitionDelay: `${i * 75}ms` }}
+              className="hx-reveal group relative rounded-2xl border border-emerald-900/10 bg-white/80 p-4 shadow-sm transition-colors duration-200 hover:-translate-y-1 hover:border-emerald-500/40 sm:p-5"
+            >
+              <span
+                aria-hidden
+                className="absolute inset-y-4 left-0 w-[3px] rounded-full bg-gradient-to-b from-emerald-500 to-teal-600 opacity-80 transition-opacity group-hover:opacity-100"
+              />
+              <dt className="text-xl font-semibold tabular-nums tracking-tight text-emerald-800 sm:text-3xl">
+                {v}
+              </dt>
+              <dd className="mt-1.5 text-pretty text-xs leading-5 text-emerald-950/70 sm:text-sm sm:leading-6">
+                {l}
+              </dd>
+            </div>
           ))}
         </dl>
       </div>
+
+      {/* 3D Perspective Marquee (Light Green BG + Emerald Green Text) */}
       <div
-        className="overflow-hidden border-t border-white/10 py-3.5"
+        className="relative h-28 w-full border-t border-emerald-900/10 sm:h-36"
         aria-hidden
       >
-        <div className="hx-marquee">
-          {loop.map((w, i) => (
-            <span
-              key={i}
-              className="flex shrink-0 items-center gap-6 pr-6 text-xs font-medium uppercase tracking-[0.22em] text-emerald-200/70 sm:text-[13px]"
-            >
-              {w}
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/70" />
-            </span>
-          ))}
-        </div>
+        <Player
+          component={PerspectiveMarquee}
+          inputProps={{
+            items: [...b.ticker],
+            fontSize: 64,
+            fontWeight: 700,
+            color: "#065f46",
+            background: "#eef9f3",
+            fadeColor: "#eef9f3",
+            rotateY: -22,
+            rotateX: 8,
+            perspective: 1200,
+            pixelsPerFrame: 2,
+            speed: 1,
+          }}
+          durationInFrames={100000}
+          compositionWidth={1280}
+          compositionHeight={200}
+          fps={30}
+          autoPlay
+          loop
+          controls={false}
+          style={{ width: "100%", height: "100%" }}
+        />
       </div>
     </section>
   );
@@ -1035,34 +1176,47 @@ export default function Home() {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: HX_CSS }} />
+      <ScrollProgress />
 
       <Navbar />
       <div id="page-shell">
         <main id="top">
           {/* ------------------------------ HERO ------------------------------ */}
           <StoryHero />
+
+          {/* ------------ LIGHT-GREEN STAT BAND + 3D MARQUEE ----------------- */}
           <StatBand lang={lang} />
 
           {/* ---------------------------- RAINBOW ----------------------------- */}
-          <HydrogenRainbow
-            t={t.rainbow}
-            lang={lang}
-            header={
-              <SectionHeader
-                index="01"
-                eyebrow={t.rainbow.eyebrow}
-                title={t.rainbow.title}
-              >
-                {t.rainbow.desc}
-              </SectionHeader>
-            }
-          />
+          <ScrollSection>
+            <HydrogenRainbow
+              t={t.rainbow}
+              lang={lang}
+              header={
+                <SectionHeader
+                  index="01"
+                  eyebrow={t.rainbow.eyebrow}
+                  title={t.rainbow.title}
+                >
+                  {t.rainbow.desc}
+                </SectionHeader>
+              }
+            />
+          </ScrollSection>
 
           {/* --------------------------- END-TO-END --------------------------- */}
-          <HydrogenEndToEnd t={t.rainbow.endToEnd} />
-          <HydrogenBusScroll lang={lang} />
+          <ScrollSection>
+            <HydrogenEndToEnd t={t.rainbow.endToEnd} />
+          </ScrollSection>
+
+          {/* -------------------------- PHOTO GRID ---------------------------- */}
+          {/* Rendered directly without transform wrapper so sticky bus scroll works */}
+          <HydrogenPhotoGrid lang={lang} />
+
           {/* ------------------------------ CONTACT --------------------------- */}
-          <ContactSection />
+          <ScrollSection>
+            <ContactSection />
+          </ScrollSection>
         </main>
 
         {/* ------------------------------ FOOTER ------------------------------ */}

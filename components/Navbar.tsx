@@ -136,6 +136,11 @@ body[data-menu="open"] #page-shell::after{
   transition:opacity var(--fm-in) var(--fm-ease-in);
 }
 
+@media (max-width:767px){
+  :root{--fm-in:480ms;--fm-out:360ms}
+  .fm-root[data-open="true"] .fm-item{transition:opacity 260ms ease,transform 360ms cubic-bezier(.16,1,.3,1);transition-delay:calc(60ms + var(--k) * 18ms)}
+}
+
 @media (prefers-reduced-motion:reduce){
   .fm-panel{transform:none!important;opacity:0;transition:opacity 200ms ease!important}
   .fm-root[data-open="true"] .fm-panel{opacity:1}
@@ -290,6 +295,12 @@ export default function Navbar() {
       shell?.removeAttribute("inert");
 
       // Tear everything else down only after the card is back in place.
+      const closeDuration =
+        Number.parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue(
+            "--fm-out",
+          ),
+        ) || CLOSE_MS;
       cleanupTimer.current = window.setTimeout(() => {
         delete body.dataset.fmActive;
         body.style.removeProperty("--fm-h");
@@ -297,7 +308,7 @@ export default function Navbar() {
         body.style.removeProperty("--fm-bt");
         cleanupTimer.current = null;
         window.dispatchEvent(new Event("fm:menu"));
-      }, CLOSE_MS + 120);
+      }, closeDuration + 120);
     };
   }, [open]);
 

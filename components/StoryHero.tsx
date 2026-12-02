@@ -634,21 +634,6 @@ export default function StoryHero() {
           {String(active + 1).padStart(2, "0")} /{" "}
           {String(t.slides.length).padStart(2, "0")}
         </div>
-        <div
-          ref={barRef}
-          aria-hidden
-          className="bg-gradient-to-r from-sky via-emerald-500 to-leaf"
-          style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 3,
-            zIndex: 40,
-            transformOrigin: "left",
-            transform: "scaleX(0)",
-          }}
-        />
       </div>
     </section>
   );
