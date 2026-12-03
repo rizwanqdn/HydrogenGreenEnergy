@@ -238,14 +238,16 @@ export default function HydrogenEndToEnd({ t }: { t: EndToEndContent }) {
           {/* Left Column (Sticky on Desktop) */}
           <div className="lg:col-span-5 lg:sticky lg:top-28 lg:self-start">
             <Reveal>
-              <p className="inline-flex items-center gap-2 rounded-full border border-emerald-700/15 bg-white/85 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800 shadow-sm">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {t.eyebrow}
-              </p>
+              <div className="flex items-center gap-3">
+                <span className="hx-bar h-px w-6 shrink-0 bg-ink/30" aria-hidden />
+                <span className="text-sm font-medium text-ink/60">
+                  {t.eyebrow}
+                </span>
+              </div>
 
               <h2
                 id={`${uid}-title`}
-                className={`${display.className} mt-4 text-balance text-2xl font-semibold leading-tight text-ink sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]`}
+                className={`${display.className} mt-3 text-left text-balance text-[1.875rem] font-semibold leading-tight text-ink sm:text-4xl lg:text-[3rem]`}
               >
                 {t.title}
               </h2>

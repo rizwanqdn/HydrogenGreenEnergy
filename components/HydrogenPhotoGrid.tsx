@@ -14,7 +14,13 @@ import { createPortal } from "react-dom";
 import Image from "next/image";
 import SectionHeader from "@/components/SectionHeader";
 import { display } from "@/lib/fonts";
-
+import {
+  motion,
+  useScroll,
+  useSpring,
+  useTransform,
+  useReducedMotion,
+} from "framer-motion";
 type Category = "all" | "road" | "rail-sea";
 
 type PhotoItem = {
@@ -273,7 +279,136 @@ const COPY: Record<"en" | "ja", GridCopy> = {
     ],
   },
 };
+function BusScrollShowcase({ bus }: { bus: BusCopy }) {
+  const sectionRef = useRef<HTMLDivElement>(null);
 
+  const reduceMotion = useReducedMotion();
+
+  // Starts while the section is still entering, so there is no blank screen
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start 0.8", "end end"],
+  });
+
+  const spring = useSpring(scrollYProgress, {
+    stiffness: 70,
+    damping: 22,
+    mass: 0.5,
+    restDelta: 0.0005,
+  });
+  // Reduced motion: show the finished state
+  const smooth = useTransform(spring, (v) => (reduceMotion ? 1 : v));
+
+  // Bus approaches from the distance: small and far, then large, driving in from the left
+  const busScale = useTransform(smooth, [0, 0.75], [0.25, 1]);
+  const busX = useTransform(smooth, [0, 0.75], ["-35%", "0%"]);
+  const busY = useTransform(smooth, [0, 0.75], ["-18%", "0%"]);
+  const busOpacity = useTransform(smooth, [0, 0.18], [0, 1]);
+
+  // Right-side title, description and specs
+  const copyOpacity = useTransform(smooth, [0.35, 0.65], [0, 1]);
+  const copyX = useTransform(smooth, [0.35, 0.65], [44, 0]);
+  const specsOpacity = useTransform(smooth, [0.55, 0.8], [0, 1]);
+  const specsY = useTransform(smooth, [0.55, 0.8], [22, 0]);
+
+  return (
+    <div
+      id="hydrogen-buses"
+      ref={sectionRef}
+      className="relative h-[200vh] bg-[#04201a] text-white sm:h-[240vh]"
+      aria-label={bus.eyebrow}
+    >
+      <div className="sticky top-0 flex h-[100dvh] w-full items-center overflow-hidden">
+        {/* Ambient emerald glow behind the bus */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-[-10%] top-1/2 h-[420px] w-[520px] -translate-y-1/2 rounded-full bg-emerald-400/15 blur-[110px]"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#04201a] to-transparent sm:h-32"
+        />
+
+        {/* 2-Column Layout: Left = Scroll-Driven Bus, Right = Title & Description */}
+        <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-8 px-4 pb-12 sm:px-8 sm:pb-0 lg:grid-cols-12 lg:gap-10">
+          {/* RIGHT SIDE (desktop): Titles, Description & Specs */}
+          <div className="lg:col-span-5">
+            <motion.div
+              style={{ opacity: copyOpacity, x: copyX }}
+              className="will-change-transform"
+            >
+              <p className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-300 backdrop-blur-sm sm:px-3.5 sm:text-xs">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                {bus.eyebrow}
+              </p>
+
+              <h3 className="mt-4 text-balance text-2xl font-semibold tracking-tight text-white sm:mt-5 sm:text-5xl sm:leading-[1.1]">
+                {bus.title}
+              </h3>
+
+              <p className="mt-3 text-pretty text-sm leading-6 text-white/80 sm:mt-4 sm:text-base sm:leading-7">
+                {bus.desc}
+              </p>
+            </motion.div>
+
+            {/* Compact Specs */}
+            <motion.dl
+              style={{ opacity: specsOpacity, y: specsY }}
+              className="mt-6 grid grid-cols-3 gap-2.5 border-t border-white/15 pt-5 will-change-transform sm:mt-8 sm:gap-4 sm:pt-6"
+            >
+              {bus.specs.map((s) => (
+                <div key={s.label}>
+                  <dt className="bg-gradient-to-r from-sky to-leaf bg-clip-text text-lg font-semibold tabular-nums text-transparent sm:text-2xl">
+                    {s.value}
+                  </dt>
+                  <dd className="mt-0.5 text-[11px] leading-tight text-white/70 sm:mt-1 sm:text-sm">
+                    {s.label}
+                  </dd>
+                </div>
+              ))}
+            </motion.dl>
+          </div>
+
+          {/* LEFT SIDE (desktop): Bus grows in on scroll */}
+          <div className="relative flex items-center justify-center lg:order-first lg:col-span-7 lg:justify-start">
+            <motion.div
+              style={{ x: busX, y: busY, scale: busScale, opacity: busOpacity }}
+              className="relative w-full max-w-[760px] origin-bottom will-change-transform"
+            >
+              {/* Lit floor, so the photo shadow reads on the dark background */}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-[-5%] bottom-[-8%] h-1/2 bg-[radial-gradient(closest-side,rgba(52,211,153,0.4),transparent)]"
+              />
+              <Image
+                src="/images/hydrogen-bus-shadow.webp"
+                alt={bus.eyebrow}
+                width={1594}
+                height={1001}
+                priority
+                sizes="(max-width: 1024px) 100vw, 760px"
+                className="relative h-auto w-full select-none object-contain"
+              />
+            </motion.div>
+          </div>
+        </div>
+
+        {/* Bottom Scroll Progress Indicator */}
+        <div className="pointer-events-none absolute bottom-5 left-4 right-4 z-10 mx-auto flex max-w-7xl items-center gap-3 sm:bottom-6 sm:left-8 sm:right-8 sm:gap-4">
+          <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.2em] text-emerald-200/75 sm:text-[11px]">
+            {bus.hint}
+          </span>
+          <div className="h-[2px] flex-1 overflow-hidden rounded-full bg-white/15">
+            <motion.div
+              style={{ scaleX: smooth }}
+              className="h-full origin-left bg-gradient-to-r from-sky via-emerald-400 to-leaf"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 const layerTransform = (p: number) =>
   `translate3d(${(1 - Math.min(1, p * 1.35)) * 12}%, 0, 0) scale(${1.02 + p * 0.06})`;
 
@@ -625,53 +760,7 @@ export default function HydrogenPhotoGrid({ lang }: { lang: "en" | "ja" }) {
             className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#04201a] to-transparent sm:h-32"
           />
 
-          {/* Left Heading & Specs */}
-          <div className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-12 sm:px-8 sm:pb-0">
-            <div className="max-w-xl">
-              <p
-                data-reveal
-                className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-emerald-300 opacity-0 backdrop-blur-sm will-change-transform sm:px-3.5 sm:text-xs"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                {t.bus.eyebrow}
-              </p>
-
-              <h3
-                data-reveal
-                className="mt-4 text-balance text-2xl font-semibold tracking-tight text-white opacity-0 will-change-transform sm:mt-5 sm:text-5xl sm:leading-[1.1]"
-              >
-                {t.bus.title}
-              </h3>
-
-              <p
-                data-reveal
-                className="mt-3 text-pretty text-sm leading-6 text-white/80 opacity-0 will-change-transform sm:mt-4 sm:text-base sm:leading-7"
-              >
-                {t.bus.desc}
-              </p>
-
-              {/* Compact Specs */}
-              <dl
-                data-reveal
-                className="mt-6 grid grid-cols-3 gap-2.5 border-t border-white/15 pt-5 opacity-0 will-change-transform sm:mt-8 sm:gap-4 sm:pt-6"
-              >
-                {t.bus.specs.map((s) => (
-                  <div
-                    key={s.label}
-                    data-reveal
-                    className="opacity-0 will-change-transform"
-                  >
-                    <dt className="bg-gradient-to-r from-sky to-leaf bg-clip-text text-lg font-semibold tabular-nums text-transparent sm:text-2xl">
-                      {s.value}
-                    </dt>
-                    <dd className="mt-0.5 text-[11px] leading-tight text-white/70 sm:mt-1 sm:text-sm">
-                      {s.label}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </div>
+          <BusScrollShowcase bus={t.bus} />
 
           {/* Bottom Scroll Progress Indicator */}
           <div className="pointer-events-none absolute bottom-5 left-4 right-4 z-10 mx-auto flex max-w-7xl items-center gap-3 sm:bottom-6 sm:left-8 sm:right-8 sm:gap-4">

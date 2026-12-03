@@ -7,7 +7,7 @@ export const company = {
   tagline: { en: "Energy of Hydrogen", ja: "水素のエネルギー" },
   legalName: "[Legal company name, e.g. ENOHY Co., Ltd.]",
   legalNameJa: "[正式社名 例：株式会社〇〇]",
-  email: "asmat.mohamado@enohy.com",
+  email: "contact.info@enohy.com",
   established: "2025",
   hq: {
     label: "Japan Headquarters",

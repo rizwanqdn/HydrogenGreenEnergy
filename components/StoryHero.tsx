@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useLanguage } from "@/components/LanguageProvider";
+import HydrogenFlow from "@/components/HydrogenFlow";
 import Logo from "@/components/Logo";
 import BrandName from "@/components/BrandName";
 import { BRAND } from "@/lib/brand";
@@ -20,6 +21,8 @@ import { display } from "@/lib/fonts";
 
 type Slide = {
   src: string;
+  /** Draw the live energy-flow canvas over `src`. */
+  flow?: boolean;
   alt: string;
   kicker: string;
   title: string;
@@ -37,6 +40,7 @@ const COPY = {
       {
         src: "/images/hydrogen-station.jpg",
         alt: "Hydrogen refuelling station",
+        flow: true,
         kicker: "Enohy’s mission",
         title: "Bringing hydrogen closer to everyday life!",
       },
@@ -77,6 +81,7 @@ const COPY = {
       {
         src: "/images/hydrogen-station.jpg",
         alt: "水素ステーション",
+        flow: true,
         kicker: "Enohyのミッション",
         title: "水素を、もっと身近な暮らしへ。",
       },
@@ -202,6 +207,7 @@ export default function StoryHero() {
   const tagRef = useRef<HTMLParagraphElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const flowRef = useRef(0);
 
   const [active, setActive] = useState(0);
   const activeRef = useRef(0);
@@ -220,6 +226,7 @@ export default function StoryHero() {
 
     const paint = (p: number) => {
       const n = BOUNDS.length - 1;
+      flowRef.current = seg(p, 0, BOUNDS[1]);
       for (let i = 0; i < n; i++) {
         const el = slideRefs.current[i];
         if (!el) continue;
@@ -461,6 +468,7 @@ export default function StoryHero() {
                     quality={90}
                     className="object-cover"
                   />
+                  {s.flow && <HydrogenFlow progress={flowRef} />}
                 </div>
               </div>
             </div>

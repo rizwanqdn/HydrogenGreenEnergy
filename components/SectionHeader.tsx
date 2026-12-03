@@ -3,37 +3,31 @@ import Reveal from "@/components/Reveal";
 import { display } from "@/lib/fonts";
 
 /**
- * Editorial section header: a hairline, a small index and label, then the title and intro.
- * One signature (the hairline + mono index), no pill, no ping dot, no gradient bar.
+ * Editorial section header: a hairline and label, then the title and intro.
+ * No index, pill, ping dot, or gradient bar.
  * Same props as before, so every existing <SectionHeader> call keeps working.
  */
 export default function SectionHeader({
-  index,
   eyebrow,
   title,
   children,
   dark = false,
 }: {
-  index: string;
+  index?: string;
   eyebrow: string;
   title: ReactNode;
   children?: ReactNode;
   dark?: boolean;
 }) {
   return (
-    <Reveal className="max-w-3xl">
-      <div
-        className={`flex items-baseline gap-4 border-t pt-4 ${
-          dark ? "border-white/15" : "border-ink/10"
-        }`}
-      >
+    <Reveal className="w-full max-w-3xl text-left">
+      <div className="flex items-center gap-3">
         <span
-          className={`font-mono text-xs tabular-nums ${
-            dark ? "text-leaf" : "text-teal"
+          className={`hx-bar h-px w-6 shrink-0 ${
+            dark ? "bg-white/40" : "bg-ink/30"
           }`}
-        >
-          {index}
-        </span>
+          aria-hidden
+        />
         <span
           className={`text-sm font-medium ${
             dark ? "text-white/60" : "text-ink/60"
@@ -44,7 +38,7 @@ export default function SectionHeader({
       </div>
 
       <h2
-        className={`${display.className} mt-6 text-balance text-[1.75rem] font-semibold leading-[1.2] tracking-tight sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12] ${
+        className={`${display.className} mt-3 text-left text-balance text-[1.875rem] font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[3rem] ${
           dark ? "text-white" : "text-ink"
         }`}
       >

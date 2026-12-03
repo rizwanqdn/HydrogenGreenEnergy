@@ -210,7 +210,7 @@ export default function HydrogenRainbow({
               {t.eyebrow}
             </p>
             <h2
-              className={`${display.className} mt-2 text-balance text-2xl font-semibold tracking-tight text-white sm:mt-2.5 sm:text-4xl`}
+              className={`${display.className} mt-3 text-left text-balance text-[1.875rem] font-semibold leading-tight tracking-tight text-white sm:text-4xl lg:text-[3rem]`}
             >
               {intro.title}
             </h2>

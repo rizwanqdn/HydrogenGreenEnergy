@@ -175,7 +175,7 @@ export default function ContactSection() {
               {c.eyebrow}
             </p>
             <h2
-              className={`${display.className} mt-3 text-balance text-[1.75rem] font-semibold leading-tight text-ink sm:text-4xl lg:text-5xl`}
+              className={`${display.className} mt-3 text-left text-balance text-[1.875rem] font-semibold leading-tight text-ink sm:text-4xl lg:text-[3rem]`}
             >
               {c.title}
             </h2>
